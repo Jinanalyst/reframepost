@@ -40,6 +40,9 @@ const leftLabel = (n: number) => (n <= 0 ? "No free previews left today" : `${n}
 function UpArrow() {
   return <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>;
 }
+function TrendIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 11.5 6 7.5l2.5 2.5L14 4.5M10 4.5h4v4" /></svg>;
+}
 function LockIcon() {
   return <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>;
 }
@@ -71,6 +74,9 @@ export default function Demo() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
+    // Tweet handed back from the Hook Checker (?tweet=…).
+    const t = new URLSearchParams(window.location.search).get("tweet");
+    if (t?.trim()) setTweet(t.slice(0, MAX_INPUT));
     fetch("/api/demo").then((r) => r.json()).then((j) => {
       if (typeof j.remaining === "number") { setLeft(j.remaining); if (j.remaining <= 0) setLimited(true); }
     }).catch(() => {});
@@ -105,7 +111,12 @@ export default function Demo() {
               <span className="grid h-5 w-5 place-items-center rounded bg-ink text-[10px] text-white">X</span>Your tweet
             </div>
             <textarea aria-label="Your tweet" className="h-44 w-full resize-y rounded-2xl border border-line bg-black/[.025] p-4 text-[15px] leading-relaxed outline-none focus:border-brand" value={tweet} onChange={(e) => setTweet(e.target.value.slice(0, MAX_INPUT))} maxLength={MAX_INPUT} />
-            <p className="mt-2 flex justify-between text-xs text-muted"><span>Paste one tweet.</span><span>{tweet.length}/{MAX_INPUT}</span></p>
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted"><span>Paste one tweet.</span>
+              <span className="flex items-center gap-3">
+                <Link href={`/hook-checker?tweet=${encodeURIComponent(tweet.trim())}`} className="chip gap-1.5 bg-blue-50 !py-1.5 text-brand hover:bg-blue-100"><TrendIcon />Check hook score</Link>
+                <span>{tweet.length}/{MAX_INPUT}</span>
+              </span>
+            </div>
             <button className="btn btn-dark btn-lg mt-4 w-full" onClick={run} disabled={busy || limited || tweet.trim().length < 10}>{busy ? "Reframing…" : limited ? "Free previews used up" : "Preview it →"}</button>
             <p className="mt-2 text-center text-xs font-medium text-muted" aria-live="polite">{left === null ? `${LIMIT} free previews a day` : leftLabel(left)}</p>
             {err && <p className="mt-3 text-sm text-red-700" role="alert">{err}</p>}

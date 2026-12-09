@@ -32,13 +32,13 @@ async function withFile<T>(fn: (data: Record<string, number>) => T): Promise<T> 
   return run;
 }
 
-async function getCount(key: string): Promise<number> {
+export async function getCount(key: string): Promise<number> {
   if (!hasDb()) return withFile((d) => d[`${key}|${today()}`] ?? 0);
   const [rows] = (await db.execute(sql`SELECT \`count\` FROM \`usage\` WHERE \`key\` = ${key} AND \`day\` = ${today()} LIMIT 1`)) as unknown as [{ count: number }[]];
   return Number(rows[0]?.count ?? 0);
 }
 /** Adds `by` (±1) and returns the new count. */
-async function bump(key: string, by: 1 | -1): Promise<number> {
+export async function bump(key: string, by: 1 | -1): Promise<number> {
   if (!hasDb()) return withFile((d) => { const k = `${key}|${today()}`; d[k] = Math.max(0, (d[k] ?? 0) + by); return d[k]; });
   if (by > 0) await db.execute(sql`INSERT INTO \`usage\` (\`key\`, \`day\`, \`count\`) VALUES (${key}, ${today()}, 1) ON DUPLICATE KEY UPDATE \`count\` = \`count\` + 1`);
   else await db.execute(sql`UPDATE \`usage\` SET \`count\` = GREATEST(\`count\` - 1, 0) WHERE \`key\` = ${key} AND \`day\` = ${today()}`);

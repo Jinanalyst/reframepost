@@ -22,6 +22,7 @@ export default function Home() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Logo />
         <nav className="flex items-center gap-6 text-sm text-muted">
+          <Link href="/hook-checker" className="hidden sm:block">Hook Checker</Link>
           <a href="#how" className="hidden sm:block">How it works</a>
           <a href="#pricing" className="hidden sm:block">Pricing</a>
           <Link href="/signup?login=1">Log in</Link>
