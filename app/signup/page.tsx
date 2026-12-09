@@ -19,7 +19,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
       <div className="card p-8">
         <h2 className="text-2xl">{sp.login ? "Log in" : "Create your account"}</h2>
         {sp.paywall && <p className="mt-2 text-sm text-muted">Finish checkout to unlock your dashboard.</p>}
-        <form className="mt-5" action={async () => { "use server"; await signIn("google", { redirectTo: sp.login ? "/dashboard" : "/api/checkout" }); }}>
+        <form className="mt-5" action={async () => { "use server"; await signIn("google", { redirectTo: sp.login ? "/dashboard" : "/paywall" }); }}>
           <button className="btn w-full !py-3.5 text-base">Continue with Google</button>
         </form>
         <div className="my-5 flex items-center gap-3 text-sm text-muted"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>

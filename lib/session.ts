@@ -13,6 +13,6 @@ export async function currentUser() {
 export async function requirePaidUser() {
   const u = await currentUser();
   if (!u) redirect("/signup");
-  if (u.plan !== "lifetime") redirect("/signup?paywall=1");
+  if (u.plan !== "lifetime") redirect("/paywall");
   return u;
 }
