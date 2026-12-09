@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
+import { logOut } from "@/app/(app)/actions";
 
 type Conn = { connected: boolean; href: string; label: string };
 
@@ -41,6 +42,9 @@ export default function AppHeader({ queued, x, linkedin, admin = false }: { queu
         <div className="flex items-center gap-1">
           <Dot c={{ connected: x, href: "/api/x/connect", label: "X" }} />
           <Dot c={{ connected: linkedin, href: "/api/linkedin/connect", label: "LinkedIn" }} />
+          <form action={logOut} className="ml-2 border-l border-line pl-3">
+            <button type="submit" className="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg px-1.5 text-[13px] text-muted hover:text-ink">Log out</button>
+          </form>
         </div>
       </div>
     </header>
