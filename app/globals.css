@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #f7f7f5;
+  --color-ink: #111419;
+  --color-muted: #5b6673;
+  --color-line: #e8e8e4;
+  --color-brand: #0a66c2;
+  --font-display: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+@layer base {
+  body { @apply bg-bg text-ink font-sans antialiased; }
+  h1, h2, h3 { @apply font-display font-bold tracking-tight; }
+}
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold transition hover:border-ink/30 disabled:opacity-50 cursor-pointer; }
+  .btn-dark { @apply border-ink bg-ink text-white hover:bg-ink/90; }
+  .btn-blue { @apply border-brand bg-brand text-white hover:bg-brand/90; }
+  .btn-lg { @apply px-7 py-3.5 text-base; }
+  .card { @apply rounded-3xl border border-line bg-white; }
+  .chip { @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold; }
+  .field { @apply w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-brand; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-wider text-brand; }
+  .side-link { @apply flex items-center justify-between rounded-2xl px-4 py-3 text-lg text-ink/90 hover:bg-black/5; }
+  .side-link[aria-current="page"] { @apply bg-black/5 font-semibold; }
+}
