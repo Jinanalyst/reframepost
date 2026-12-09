@@ -51,8 +51,8 @@ export default function Home() {
       </section>
 
       <section id="pricing" className="mx-auto mt-28 max-w-6xl px-6">
-        <h2 className="text-4xl">Pay once. Use it forever.</h2>
-        <div className="mt-8 max-w-lg rounded-3xl border-2 border-ink bg-white p-8">
+        <h2 className="text-center text-4xl">Pay once. Use it forever.</h2>
+        <div className="mx-auto mt-8 max-w-lg rounded-3xl border-2 border-ink bg-white p-8">
           <div className="flex items-center justify-between"><b>Lifetime</b><span className="chip bg-blue-50 text-brand">No subscription</span></div>
           <div className="mt-5 flex items-end gap-2"><span className="font-display text-6xl font-bold">$49</span><span className="pb-2 text-muted">one-time</span></div>
           <ul className="mt-6 space-y-2 text-sm text-muted">
