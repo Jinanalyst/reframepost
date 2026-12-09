@@ -34,7 +34,7 @@ export default function Home() {
       <Demo />
 
       <section id="how" className="mx-auto mt-28 max-w-6xl px-6">
-        <h2 className="text-4xl">How it works</h2>
+        <h2 className="text-center text-4xl">How it works</h2>
         <div className="mt-8 grid gap-8 md:grid-cols-3">
           {steps.map(([n, t, d]) => (
             <div key={n} className="border-t-2 border-ink pt-4"><div className="text-xs text-muted">{n}</div><h3 className="mt-3 text-xl">{t}</h3><p className="mt-2 text-sm text-muted">{d}</p></div>
@@ -43,7 +43,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-28 max-w-6xl px-6">
-        <h2 className="text-4xl">Not another LinkedIn suite</h2>
+        <h2 className="text-center text-4xl">Not another LinkedIn suite</h2>
         <div className="card mt-8 overflow-hidden text-sm">
           <div className="grid grid-cols-3 bg-black/[.03] px-5 py-3 font-semibold"><span /><span>Typical LinkedIn suite</span><span className="text-brand">Reframe</span></div>
           {rows.map(([a, b, c]) => (<div key={a} className="grid grid-cols-3 border-t border-line px-5 py-4"><span className="font-medium">{a}</span><span className="text-muted">{b}</span><span className="font-semibold">{c}</span></div>))}
