@@ -6,8 +6,8 @@
   --color-muted: #5b6673;
   --color-line: #e8e8e4;
   --color-brand: #0a66c2;
-  --font-display: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 @layer base {
   body { @apply bg-bg text-ink font-sans antialiased; }
