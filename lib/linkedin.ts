@@ -11,13 +11,27 @@ export class LinkedInError extends Error {
   constructor(msg: string, public reconnect = false, public fatal = reconnect) { super(msg); }
 }
 
-/** "Current" LinkedIn-Version (YYYYMM). Defaults to last month: a new month's version isn't always live on the 1st. */
-export function linkedinVersion() {
-  if (process.env.LINKEDIN_VERSION) return process.env.LINKEDIN_VERSION;
-  const d = new Date();
-  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+const monthsAgo = (n: number, from = new Date()) => {
+  const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() - n, 1));
   return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+/** Months between a YYYYMM version and now (NaN if malformed). */
+const ageInMonths = (v: string, now = new Date()) =>
+  /^\d{6}$/.test(v) ? (now.getUTCFullYear() - +v.slice(0, 4)) * 12 + (now.getUTCMonth() + 1 - +v.slice(4)) : NaN;
+
+/**
+ * LinkedIn-Version candidates (YYYYMM), best first. LinkedIn retires each version about a year after release (HTTP 426),
+ * so a pinned LINKEDIN_VERSION older than 10 months is ignored instead of breaking posting. Default: last month, since a
+ * new month's version isn't always live on the 1st; then a few older months as fallbacks.
+ */
+export function linkedinVersions(now = new Date()) {
+  const pinned = process.env.LINKEDIN_VERSION?.trim() ?? "";
+  const age = ageInMonths(pinned, now);
+  const list = [...(age >= 0 && age <= 10 ? [pinned] : []), monthsAgo(1, now), monthsAgo(2, now), monthsAgo(3, now)];
+  return [...new Set(list)];
 }
+export const linkedinVersion = () => workingVersion ?? linkedinVersions()[0];
+let workingVersion: string | null = null; // last version LinkedIn accepted in this process
 
 // LinkedIn's "little text" format reserves these characters; each must be backslash-escaped in commentary.
 const RESERVED = /[\\|{}@[\]()<>#*_~]/g;
@@ -43,23 +57,26 @@ export async function postToLinkedIn(userId: string, text: string): Promise<stri
   let token: string;
   try { token = decrypt(acct.accessTokenEnc); } catch { throw new LinkedInError(RECONNECT_MSG, true); }
 
-  const res = await fetch("https://api.linkedin.com/rest/posts", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "LinkedIn-Version": linkedinVersion(),
-      "X-Restli-Protocol-Version": "2.0.0",
-    },
-    body: JSON.stringify({
-      author: acct.memberUrn,
-      commentary: escapeCommentary(text),
-      visibility: "PUBLIC",
-      distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-      lifecycleState: "PUBLISHED",
-      isReshareDisabledByAuthor: false,
-    }),
+  const body = JSON.stringify({
+    author: acct.memberUrn,
+    commentary: escapeCommentary(text),
+    visibility: "PUBLIC",
+    distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
+    lifecycleState: "PUBLISHED",
+    isReshareDisabledByAuthor: false,
   });
+  // 426 = "Requested version … is not active": nothing was posted, so it's safe to retry with the next version.
+  const versions = [...new Set([...(workingVersion ? [workingVersion] : []), ...linkedinVersions()])];
+  let res!: Response;
+  for (const version of versions) {
+    res = await fetch("https://api.linkedin.com/rest/posts", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "LinkedIn-Version": version, "X-Restli-Protocol-Version": "2.0.0" },
+      body,
+    });
+    if (res.status !== 426) { if (res.ok) workingVersion = version; break; }
+    console.warn(`LinkedIn-Version ${version} is not active, trying an older one`);
+  }
   if (res.ok) return res.headers.get("x-restli-id") || "";
   const detail = ((await res.json().catch(() => ({}))) as { message?: string }).message?.slice(0, 200) ?? "";
   if (res.status === 401) throw new LinkedInError(RECONNECT_MSG, true);
