@@ -10,7 +10,7 @@ export async function getCount(key: string) {
 }
 /** Atomically reserves one use; returns false when over the limit. */
 export async function consume(key: string, limit: number) {
-  await db.execute(sql`INSERT INTO usage (\`key\`, day, count) VALUES (${key}, ${today()}, 1) ON DUPLICATE KEY UPDATE count = count + 1`);
+  await db.execute(sql`INSERT INTO \`usage\` (\`key\`, \`day\`, \`count\`) VALUES (${key}, ${today()}, 1) ON DUPLICATE KEY UPDATE \`count\` = \`count\` + 1`);
   const c = await getCount(key);
   return c <= limit;
 }
