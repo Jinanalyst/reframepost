@@ -25,7 +25,7 @@ export default async function Billing() {
       <h2 className="mt-8 text-lg">Receipt</h2>
       <div className="card mt-3 flex items-center justify-between px-6 py-5"><div><b>Reframe Lifetime</b><div className="text-muted">{date} · $49.00 · paid via Polar</div></div>
         {portal && <a className="btn" href={portal} target="_blank" rel="noreferrer">Download receipt</a>}</div>
-      <p className="mt-4 text-muted">Not happy? Request a full refund within 30 days of purchase — <a className="font-semibold text-brand" href="mailto:hello@reframeposts.site?subject=Refund%20request">request refund</a>.</p>
+      <p className="mt-4 text-muted">Not happy? Request a full refund within 30 days of purchase — <a className="font-semibold text-brand" href="mailto:support@reframepost.site?subject=Refund%20request">request refund</a>.</p>
     </>
   );
 }
