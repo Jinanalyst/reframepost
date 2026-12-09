@@ -13,7 +13,10 @@ export async function POST(req: NextRequest) {
     return await handle(req);
   } catch (e) {
     console.error("rewrite failed", e);
-    return NextResponse.json({ error: "Something went wrong on our side. Try again in a moment." }, { status: 500 });
+    // Error codes only (e.g. ER_NO_SUCH_TABLE, ECONNREFUSED): no messages, which can contain hostnames or SQL.
+    const err = e as { code?: unknown; cause?: { code?: unknown } };
+    const code = err?.code ?? err?.cause?.code; // Drizzle wraps the mysql2 error in `cause`
+    return NextResponse.json({ error: "Something went wrong on our side. Try again in a moment.", code: typeof code === "string" ? code : undefined }, { status: 500 });
   }
 }
 
