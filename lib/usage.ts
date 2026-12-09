@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db, schema } from "./db";
 
-export const LIMITS = { user: 50, anon: 3 };
+export const LIMITS = { user: 50 }; // per paid user per day; visitors use /api/demo (lib/demo.ts)
 const today = () => new Date().toISOString().slice(0, 10);
 
 export async function getCount(key: string) {

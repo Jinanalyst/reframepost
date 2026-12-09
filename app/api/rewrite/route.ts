@@ -26,16 +26,16 @@ export async function POST(req: NextRequest) {
 }
 
 async function handle(req: NextRequest) {
+  // Paid users and admins only. Visitors get the limited, truncated preview from /api/demo.
+  const user = await currentUser();
+  if (!user || !hasAccess(user)) return NextResponse.json({ error: "Get lifetime access to use Reframe." }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Paste the tweet text (10–1500 characters)." }, { status: 400 });
-  const user = await currentUser();
-  const paid = hasAccess(user);
 
   let tweet = parsed.data.tweet ?? "";
   const { tweetId } = parsed.data;
   if (tweetId) {
-    if (!paid) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const t = await getTweet(user!.id, tweetId);
+    const t = await getTweet(user.id, tweetId);
     if (!t) return NextResponse.json({ error: "Tweet not found. Try syncing again." }, { status: 404 });
     tweet = t.text;
   } else if (tweet.length > 1500) {
@@ -45,13 +45,11 @@ async function handle(req: NextRequest) {
   if (tweet.length < 10) return NextResponse.json({ error: "That's only a link. Paste the tweet text itself." }, { status: 400 });
   if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  const [key, limit] = paid ? [`user:${user!.id}`, LIMITS.user] : [`ip:${ip}`, LIMITS.anon];
-  if (!(await consume(key, limit)))
-    return NextResponse.json({ error: paid ? "You've used all 50 reframes today. Resets at midnight." : "Free limit reached (3/day). Get lifetime access for 50 a day." }, { status: 429 });
+  if (!(await consume(`user:${user.id}`, LIMITS.user)))
+    return NextResponse.json({ error: "You've used all 50 reframes today. Resets at midnight." }, { status: 429 });
   try {
-    const { outputs, versions } = await rewrite(tweet, paid ? user!.voiceSamples ?? [] : [], parsed.data.variation ?? 0);
-    if (tweetId) await markUsed(user!.id, tweetId);
+    const { outputs, versions } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0);
+    if (tweetId) await markUsed(user.id, tweetId);
     return NextResponse.json({ outputs, versions, source: tweet });
   } catch (e) {
     console.error("rewrite generation failed", e);
