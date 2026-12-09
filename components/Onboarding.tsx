@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Logo from "./Logo";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export default function Onboarding({ initialStep, linkedinConnected, error }: { initialStep: number; linkedinConnected: boolean; error?: string }) {
+export default function Onboarding({ initialStep, linkedinConnected, xConnected, error }: { initialStep: number; linkedinConnected: boolean; xConnected: boolean; error?: string }) {
   const router = useRouter();
   const [step, setStep] = useState(initialStep);
   const [tweet, setTweet] = useState("");
@@ -12,7 +12,7 @@ export default function Onboarding({ initialStep, linkedinConnected, error }: { 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(error ? "LinkedIn connection failed. Try again." : "");
   const [days, setDays] = useState<number[]>([2, 3, 4]);
-  const [time, setTime] = useState("09:00");
+  const [time, setTime] = useState("08:30");
   const [tz, setTz] = useState("UTC");
   useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
 
@@ -49,18 +49,22 @@ export default function Onboarding({ initialStep, linkedinConnected, error }: { 
           </div>
         </>)}
         {step === 2 && (<>
-          <h1 className="text-4xl">Connect LinkedIn</h1>
+          <h1 className="text-4xl">Connect your accounts</h1>
           <p className="mt-3 text-lg text-muted">We post only through LinkedIn&apos;s official API. No auto-DMs, no auto-connects.</p>
           {msg && <p className="mt-3 text-sm text-red-700">{msg}</p>}
           <div className="mt-8 flex items-center justify-between rounded-2xl border border-line p-5">
             <div><b>LinkedIn</b><div className="text-sm text-muted">{linkedinConnected ? "Connected" : "Permission to post on your behalf"}</div></div>
             {linkedinConnected ? <span className="chip bg-green-50 text-green-800">Connected</span> : <a href="/api/linkedin/connect" className="btn btn-blue">Connect LinkedIn</a>}
           </div>
+          <div className="mt-4 flex items-center justify-between rounded-2xl border border-line p-5">
+            <div><b>X</b> <span className="text-sm text-muted">(optional)</span><div className="text-sm text-muted">{xConnected ? "Connected" : "Read-only: we rank your best tweets for you"}</div></div>
+            {xConnected ? <span className="chip bg-green-50 text-green-800">Connected</span> : <a href="/api/x/connect" className="btn btn-dark">Connect X</a>}
+          </div>
           <div className="mt-6 flex justify-end"><button className="btn btn-dark btn-lg" onClick={() => setStep(3)}>{linkedinConnected ? "Continue" : "Skip for now"}</button></div>
         </>)}
         {step === 3 && (<>
           <h1 className="text-4xl">Pick your posting slots</h1>
-          <p className="mt-3 text-lg text-muted">Posts in your queue go out on these days, one per slot.</p>
+          <p className="mt-3 text-lg text-muted">&quot;Next free slot&quot; picks the first of these that&apos;s open. You can always pick an exact time instead.</p>
           <div className="mt-6 flex flex-wrap gap-2">{DAYS.map((d, i) => (
             <button key={d} onClick={() => setDays((s) => s.includes(i) ? s.filter((x) => x !== i) : [...s, i])} className={`btn !px-4 ${days.includes(i) ? "btn-dark" : ""}`}>{d}</button>))}</div>
           <div className="mt-5 flex items-center gap-3"><input type="time" className="field !w-auto" value={time} onChange={(e) => setTime(e.target.value)} /><span className="text-sm text-muted">{tz}</span></div>

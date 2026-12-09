@@ -8,5 +8,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const u = await requirePaidUser();
   const sp = await searchParams;
   const li = (await db.select().from(schema.linkedinAccounts).where(eq(schema.linkedinAccounts.userId, u.id)).limit(1))[0];
-  return <Onboarding initialStep={Math.min(3, Math.max(1, Number(sp.step) || (li ? 3 : 1)))} linkedinConnected={!!li} error={sp.error} />;
+  const x = (await db.select().from(schema.xAccounts).where(eq(schema.xAccounts.userId, u.id)).limit(1))[0];
+  return <Onboarding initialStep={Math.min(3, Math.max(1, Number(sp.step) || (li ? 3 : 1)))} linkedinConnected={!!li} xConnected={!!x} error={sp.error} />;
 }

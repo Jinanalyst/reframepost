@@ -1,9 +1,14 @@
-import { mysqlTable, varchar, text, json, timestamp, int, date, primaryKey, index } from "drizzle-orm/mysql-core";
+import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex } from "drizzle-orm/mysql-core";
+
+// New tables use DATETIME holding UTC (Drizzle writes/reads them as UTC strings), so no
+// session time-zone or MariaDB TIMESTAMP auto-update surprises.
+const utc = (name: string) => datetime(name, { mode: "date" });
 
 export const users = mysqlTable("users", {
   id: varchar("id", { length: 36 }).primaryKey(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   name: varchar("name", { length: 255 }),
+  role: varchar("role", { length: 10 }).notNull().default("user"), // user|admin (kept in sync with ADMIN_EMAILS)
   plan: varchar("plan", { length: 20 }),
   paidAt: timestamp("paid_at"),
   polarOrderId: varchar("polar_order_id", { length: 64 }),
@@ -13,14 +18,20 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+/** One approved LinkedIn post. Legacy rows (before hook/body) only have final_text. */
 export const drafts = mysqlTable("drafts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   userId: varchar("user_id", { length: 36 }).notNull(),
+  tweetId: varchar("tweet_id", { length: 32 }),
+  format: varchar("format", { length: 10 }), // story|insight|short
+  hook: text("hook"),
+  body: text("body"),
+  status: varchar("status", { length: 20 }).notNull().default("draft"), // draft|approved|scheduled|posted|failed
   sourceText: text("source_text").notNull(),
+  // Legacy columns, still read for rows created before scheduled_posts existed.
   sourceUrl: varchar("source_url", { length: 500 }),
   outputs: json("outputs").$type<{ story: string; insight: string; short: string }>(),
   finalText: text("final_text"),
-  status: varchar("status", { length: 20 }).notNull().default("draft"), // draft|scheduled|posting|posted|failed
   scheduledAt: timestamp("scheduled_at"),
   postedAt: timestamp("posted_at"),
   attempts: int("attempts").notNull().default(0),
@@ -29,16 +40,73 @@ export const drafts = mysqlTable("drafts", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [index("drafts_user_idx").on(t.userId), index("drafts_due_idx").on(t.status, t.scheduledAt)]);
 
+export const scheduledPosts = mysqlTable("scheduled_posts", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  draftId: varchar("draft_id", { length: 36 }).notNull(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  scheduledAt: utc("scheduled_at").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending|processing|posted|failed
+  attempts: int("attempts").notNull().default(0),
+  nextAttemptAt: utc("next_attempt_at"), // set by retry backoff; due = COALESCE(next_attempt_at, scheduled_at)
+  claimToken: varchar("claim_token", { length: 36 }),
+  lockedAt: utc("locked_at"),
+  linkedinPostUrn: varchar("linkedin_post_urn", { length: 128 }),
+  lastError: varchar("last_error", { length: 500 }),
+  postedAt: utc("posted_at"),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+  uniqueIndex("scheduled_posts_draft_uq").on(t.draftId),
+  index("scheduled_posts_due_idx").on(t.status, t.scheduledAt),
+  index("scheduled_posts_user_idx").on(t.userId),
+  index("scheduled_posts_claim_idx").on(t.claimToken),
+]);
+
 export const linkedinAccounts = mysqlTable("linkedin_accounts", {
   userId: varchar("user_id", { length: 36 }).primaryKey(),
-  personUrn: varchar("person_urn", { length: 128 }).notNull(),
+  memberUrn: varchar("person_urn", { length: 128 }).notNull(), // urn:li:person:<sub>
   accessTokenEnc: text("access_token_enc").notNull(),
   expiresAt: timestamp("expires_at"),
+  name: varchar("name", { length: 255 }),
   connectedAt: timestamp("connected_at").defaultNow().notNull(),
 });
 
+export const xAccounts = mysqlTable("x_accounts", {
+  userId: varchar("user_id", { length: 36 }).primaryKey(),
+  xUserId: varchar("x_user_id", { length: 32 }).notNull(),
+  username: varchar("username", { length: 64 }).notNull(),
+  accessTokenEnc: text("access_token_enc").notNull(),
+  refreshTokenEnc: text("refresh_token_enc"),
+  expiresAt: utc("expires_at"),
+  lastSyncedAt: utc("last_synced_at"),
+  newestTweetId: varchar("newest_tweet_id", { length: 32 }),
+  lastError: varchar("last_error", { length: 255 }),
+  connectedAt: utc("connected_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("x_accounts_sync_idx").on(t.lastSyncedAt)]);
+
+export const tweets = mysqlTable("tweets", {
+  id: varchar("id", { length: 32 }).primaryKey(), // X tweet id
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  text: text("text").notNull(),
+  createdAt: utc("created_at").notNull(),
+  likeCount: int("like_count").notNull().default(0),
+  retweetCount: int("retweet_count").notNull().default(0),
+  replyCount: int("reply_count").notNull().default(0),
+  quoteCount: int("quote_count").notNull().default(0),
+  bookmarkCount: int("bookmark_count").notNull().default(0),
+  impressionCount: int("impression_count").notNull().default(0),
+  score: double("score").notNull().default(0),
+  used: boolean("used").notNull().default(false),
+  fetchedAt: utc("fetched_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("tweets_user_score_idx").on(t.userId, t.score)]);
+
+export const apiUsage = mysqlTable("api_usage", {
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  month: char("month", { length: 7 }).notNull(), // YYYY-MM (UTC)
+  xTweetsRead: int("x_tweets_read").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.userId, t.month] })]);
+
 export const usage = mysqlTable("usage", {
-  key: varchar("key", { length: 128 }).notNull(), // user:<id> or ip:<ip>
+  key: varchar("key", { length: 128 }).notNull(), // user:<id>, ip:<ip>, xsync:<id>
   day: date("day", { mode: "string" }).notNull(),
   count: int("count").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.key, t.day] })]);

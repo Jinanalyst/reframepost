@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Logo from "@/components/Logo";
 import { signOut } from "@/auth";
-import { currentUser } from "@/lib/session";
+import { currentUser, hasAccess } from "@/lib/session";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
 export const metadata = { title: "Unlock Reframe — $49 lifetime" };
@@ -13,7 +13,7 @@ const perks = ["Unlimited scheduled LinkedIn posts", "50 reframes a day, AI incl
 export default async function Paywall({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
   const u = await currentUser();
-  if (u?.plan === "lifetime") redirect("/dashboard");
+  if (hasAccess(u)) redirect("/dashboard");
   const ready = !!process.env.POLAR_CHECKOUT_URL;
 
   return (

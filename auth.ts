@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db, schema } from "@/lib/db";
+import { isAdminEmail } from "@/lib/admin";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Google],
@@ -16,7 +17,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         let row = (await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1))[0];
         if (!row) {
           const id = randomUUID();
-          await db.insert(schema.users).values({ id, email, name: user.name ?? null });
+          await db.insert(schema.users).values({ id, email, name: user.name ?? null, role: isAdminEmail(email) ? "admin" : "user" });
           row = (await db.select().from(schema.users).where(eq(schema.users.id, id)).limit(1))[0];
         }
         token.uid = row.id;

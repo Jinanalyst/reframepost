@@ -1,5 +1,5 @@
 export type Slots = { days: number[]; time: string }; // days: 0=Sun..6=Sat, time "HH:MM" in user's tz
-export const DEFAULT_SLOTS: Slots = { days: [2, 3, 4], time: "09:00" };
+export const DEFAULT_SLOTS: Slots = { days: [2, 3, 4], time: "08:30" };
 
 function parts(date: Date, tz: string) {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", weekday: "short" });
@@ -8,7 +8,7 @@ function parts(date: Date, tz: string) {
   return o;
 }
 /** Convert a wall-clock time in tz to a UTC Date. */
-function zonedToUtc(y: number, m: number, d: number, h: number, min: number, tz: string) {
+export function zonedToUtc(y: number, m: number, d: number, h: number, min: number, tz: string) {
   const guess = Date.UTC(y, m - 1, d, h, min);
   const p = parts(new Date(guess), tz);
   const asLocal = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
