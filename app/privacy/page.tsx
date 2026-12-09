@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy Policy — Reframe" };
 export default function Privacy() {
   return (
     <Legal title="Privacy Policy">
-      <p>Reframe (&quot;Reframe&quot;, &quot;we&quot;) is operated by {COMPANY}. This policy explains what personal data we collect when you use reframeposts.site, why, and the choices you have.</p>
+      <p>Reframe (&quot;Reframe&quot;, &quot;we&quot;) is operated by {COMPANY}. This policy explains what personal data we collect when you use reframepost.site, why, and the choices you have.</p>
 
       <h2>What we collect</h2>
       <ul>

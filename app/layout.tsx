@@ -8,7 +8,7 @@ const grotesk = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], vari
 const title = "Tweet to LinkedIn Post Converter (Free) — Reframe";
 const description = "Paste a tweet that already worked. Get three LinkedIn-ready versions in your voice, then schedule them. $49 once, no subscription.";
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://reframeposts.site"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://reframepost.site"),
   title, description,
   icons: { icon: "/favicon.svg" },
   openGraph: { title, description, type: "website", siteName: "Reframe" },

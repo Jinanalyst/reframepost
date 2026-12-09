@@ -63,7 +63,7 @@ export default function Home() {
       </section>
 
       <footer className="mx-auto mt-28 flex max-w-6xl justify-between border-t border-line px-6 py-8 text-xs text-muted">
-        <span>© 2026 Reframe · reframeposts.site</span><span>Built in public on X</span>
+        <span>© 2026 Reframe · reframepost.site</span><span>Built in public on X</span>
       </footer>
     </>
   );

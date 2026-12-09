@@ -6,7 +6,7 @@ import { postToLinkedIn, LinkedInError } from "@/lib/linkedin";
 export const dynamic = "force-dynamic";
 
 // Called every ~5 min by hPanel cron / cron-job.org:
-//   curl -s -H "Authorization: Bearer $CRON_SECRET" https://reframeposts.site/api/cron/publish
+//   curl -s -H "Authorization: Bearer $CRON_SECRET" https://reframepost.site/api/cron/publish
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
