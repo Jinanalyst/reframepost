@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #f7f7f5;
-  --color-ink: #111419;
-  --color-muted: #5b6673;
-  --color-line: #e8e8e4;
+  --color-bg: #f6f6f3;
+  --color-ink: #0f1115;
+  --color-muted: #5b6068;
+  --color-line: #e6e6e1;
   --color-brand: #0a66c2;
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
@@ -12,6 +12,7 @@
 @layer base {
   body { @apply bg-bg text-ink font-sans antialiased; }
   h1, h2, h3 { @apply font-display font-bold tracking-tight; }
+  :where(a, button, [role="tab"], textarea, input, select):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 }
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold transition hover:border-ink/30 disabled:opacity-50 cursor-pointer; }

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Format = "story" | "insight" | "short";
@@ -7,22 +7,45 @@ type Out = Record<Format, string>;
 type Metrics = { likes: number; retweets: number; replies: number; quotes: number; bookmarks: number; impressions: number };
 export type TopTweet = { id: string; text: string; why: string; date: string; m: Metrics };
 type XInfo = { username: string; lastSynced: string | null; syncsLeft: number; error: string | null } | null;
+type Source = { text: string; tweetId?: string };
 
-const TABS: [Format, string][] = [["story", "Story"], ["insight", "Insight"], ["short", "Short"]];
+const FORMATS: [Format, string][] = [["story", "Story"], ["insight", "Insight"], ["short", "Short"]];
+const VISIBLE = 5;
 const n = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v));
+const count = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? one : many}`;
 
-function TweetMetrics({ m }: { m: Metrics }) {
-  const items: [string, number][] = [["likes", m.likes], ["reposts", m.retweets], ["replies", m.replies], ["quotes", m.quotes], ["bookmarks", m.bookmarks]];
-  if (m.impressions) items.push(["views", m.impressions]);
-  return <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">{items.map(([l, v]) => <span key={l}><b className="font-semibold text-ink">{n(v)}</b> {l}</span>)}</div>;
+/** Zero values hidden, views always shown, singular/plural right: "1 like · 2 replies · 81 views". */
+export function metricsLine(m: Metrics) {
+  const parts: [number, string, string][] = [
+    [m.likes, "like", "likes"], [m.retweets, "repost", "reposts"], [m.replies, "reply", "replies"],
+    [m.quotes, "quote", "quotes"], [m.bookmarks, "bookmark", "bookmarks"],
+  ];
+  return [...parts.filter(([v]) => v > 0).map(([v, a, b]) => count(v, a, b)), count(m.impressions, "view", "views")].join(" · ");
 }
 
-export default function Reframer({ nextSlot, tz, x, top, linkedin }: {
-  nextSlot: string | null; tz: string; x: XInfo; top: TopTweet[]; linkedin: { connected: boolean; expired: boolean };
+/** Hook = what shows above "…see more": text before the first blank line, max 2 lines. */
+function splitPost(text: string) {
+  const t = text.replace(/\r\n?/g, "\n").trim();
+  const m = /\n[ \t]*\n/.exec(t);
+  const lines = (m ? t.slice(0, m.index) : t).split("\n");
+  const rest = [lines.slice(2).join("\n").trim(), m ? t.slice(m.index + m[0].length).trim() : ""].filter(Boolean);
+  return { hook: lines.slice(0, 2).join("\n").trim(), body: rest.join("\n\n") };
+}
+const initials = (name: string | null) => (name ? name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "You");
+
+export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin }: {
+  nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[];
+  linkedin: { connected: boolean; expired: boolean; name: string | null };
 }) {
   const router = useRouter();
+  const uid = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [srcTab, setSrcTab] = useState<"top" | "paste">(x ? "top" : "paste");
+  const [showAll, setShowAll] = useState(false);
   const [tweet, setTweet] = useState("");
-  const [src, setSrc] = useState<{ text: string; tweetId?: string }>({ text: "" });
+  const [src, setSrc] = useState<Source>({ text: "" });
+  const [pending, setPending] = useState<Source | null>(null); // what's being reframed right now
+  const [picked, setPicked] = useState<{ t: TopTweet; i: number } | null>(null);
   const [out, setOut] = useState<Out | null>(null);
   const [tab, setTab] = useState<Format>("story");
   const [text, setText] = useState("");
@@ -32,22 +55,37 @@ export default function Reframer({ nextSlot, tz, x, top, linkedin }: {
   const [pickTime, setPickTime] = useState(false);
   const [local, setLocal] = useState("");
   const [syncMsg, setSyncMsg] = useState(x?.error ?? "");
+  const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  async function gen(v: number, from?: { text: string; tweetId?: string }) {
-    const source = from ?? (v ? src : { text: tweet });
-    setBusy(from?.tweetId ? `t:${from.tweetId}` : "gen"); setMsg({ t: "" });
+  // A reframed tweet is marked used and drops out of `top` on refresh: keep the picked one in its place so it stays "Selected".
+  const list = picked && !top.some((t) => t.id === picked.t.id) ? [...top.slice(0, picked.i), picked.t, ...top.slice(picked.i)] : top;
+  const shown = showAll ? list : list.slice(0, VISIBLE);
+
+  async function gen(v: number, from?: Source) {
+    const source = from ?? src;
+    setBusy("gen"); setPending(source); setMsg({ t: "" }); setPickTime(false);
+    requestAnimationFrame(() => {
+      const el = document.getElementById("result");
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(source.tweetId ? { tweetId: source.tweetId, variation: v } : { tweet: source.text, variation: v }) });
-    const j = await r.json().catch(() => ({})); setBusy("");
+    const j = await r.json().catch(() => ({}));
+    setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
     setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); setVariation(v); setText(j.outputs[tab]);
-    setPickTime(false);
+    setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
-    document.getElementById("result")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  function pick(k: Format) { setTab(k); if (out) setText(out[k]); }
+  function pickTweet(t: TopTweet, i: number) {
+    setPicked({ t, i }); setTweet("");
+    gen(0, { text: t.text, tweetId: t.id });
+  }
+  function pick(k: Format) { setTab(k); setExpanded(false); if (out) setText(out[k]); }
 
-  async function schedule(when: { type: "now" } | { type: "next" } | { type: "at"; local: string }) {
+  async function schedule(when: { type: "now" } | { type: "at"; local: string }) {
     setBusy(when.type); setMsg({ t: "" });
     const r = await fetch("/api/schedule", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when }) });
@@ -55,7 +93,7 @@ export default function Reframer({ nextSlot, tz, x, top, linkedin }: {
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.reconnect });
     const at = j.scheduledAt ? new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(j.scheduledAt)) : "";
     setMsg({ t: j.posted ? "Posted to LinkedIn." : `Scheduled for ${at} (${tz}).`, ok: true });
-    setPickTime(false); router.refresh();
+    setPickTime(false); setLocal(""); router.refresh();
   }
   async function sync() {
     setBusy("sync"); setSyncMsg("");
@@ -64,96 +102,185 @@ export default function Reframer({ nextSlot, tz, x, top, linkedin }: {
     setSyncMsg(r.ok ? (j.fetched ? `Fetched ${j.fetched} new post${j.fetched === 1 ? "" : "s"}.` : "No new posts since last sync.") : j.error || "Sync failed.");
     router.refresh();
   }
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true); setTimeout(() => setCopied(false), 1500);
+  }
+  function tabKey(e: React.KeyboardEvent) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const next = srcTab === "top" ? "paste" : "top";
+    const to = e.key === "Home" ? "top" : e.key === "End" ? "paste" : next;
+    setSrcTab(to); tabRefs.current[to === "top" ? 0 : 1]?.focus();
+  }
 
-  const lines2 = text.split("\n").filter(Boolean).slice(0, 2).join(" ");
   const canPost = linkedin.connected && !linkedin.expired;
-  const valid = !!text.trim() && text.length <= 3000;
+  const valid = !!out && !!text.trim() && text.length <= 3000;
+  const { hook, body } = splitPost(text);
+  const syncErr = /Reconnect|error|used all|failed/i.test(syncMsg);
+  const tabCls = (on: boolean) => `-mb-px inline-flex h-12 items-center border-b-2 px-3.5 text-sm font-semibold transition ${on ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`;
+  const outline = "inline-flex min-h-[44px] items-center justify-center rounded-full border border-line bg-white px-5 text-sm font-semibold text-ink transition hover:border-ink/30 disabled:cursor-not-allowed disabled:text-[#A3A7AD] disabled:hover:border-line cursor-pointer";
 
   return (
-    <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_1.6fr]">
-      <div className="min-w-0 space-y-6 self-start">
-        {x ? (
-          <div className="card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h2 className="text-lg">Your top tweets</h2><p className="text-xs text-muted">@{x.username} · {x.lastSynced ? `synced ${x.lastSynced}` : "not synced yet"}</p></div>
-              <button className="btn !py-2 !text-xs" disabled={!!busy || x.syncsLeft === 0} onClick={sync} title="Manual syncs are limited because X charges per post read">
-                {busy === "sync" ? "Syncing…" : `Sync now (${x.syncsLeft} left)`}
+    <div className="mt-7 flex flex-wrap items-start gap-6">
+      {/* ---------- Source ---------- */}
+      <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
+        <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line px-2">
+          {([["top", "Top tweets"], ["paste", "Paste a tweet"]] as const).map(([k, l], i) => (
+            <button key={k} ref={(el) => { tabRefs.current[i] = el; }} role="tab" type="button" id={`${uid}-tab-${k}`} aria-controls={`${uid}-panel-${k}`}
+              aria-selected={srcTab === k} tabIndex={srcTab === k ? 0 : -1} onClick={() => setSrcTab(k)} onKeyDown={tabKey} className={tabCls(srcTab === k)}>{l}</button>
+          ))}
+        </div>
+
+        <div role="tabpanel" id={`${uid}-panel-top`} aria-labelledby={`${uid}-tab-top`} hidden={srcTab !== "top"} className="p-5">
+          {!x ? (
+            <div className="py-6 text-center">
+              <p className="text-sm text-muted">Connect X (read-only) and we&apos;ll rank your recent posts so the best ones are one click away.</p>
+              <a href="/api/x/connect" className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/90">Connect X to see your best tweets</a>
+            </div>
+          ) : (<>
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[13px] text-muted">@{x.username} · {x.lastSynced ? `synced ${x.lastSynced}` : "not synced yet"}</p>
+              <button type="button" onClick={sync} disabled={!!busy || x.syncsLeft === 0} title="Manual syncs are limited because X charges per post read"
+                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center rounded-full border border-line bg-white px-3.5 text-[13px] font-semibold text-ink hover:border-ink/30 disabled:cursor-not-allowed disabled:text-[#A3A7AD]">
+                {busy === "sync" ? "Syncing…" : `Sync now · ${x.syncsLeft} left`}
               </button>
             </div>
-            {syncMsg && <p className={`mt-2 text-xs ${syncMsg.includes("Reconnect") || syncMsg.includes("error") || syncMsg.includes("used all") ? "text-red-700" : "text-muted"}`}>{syncMsg}{syncMsg.includes("Reconnect X") && <> · <a className="font-semibold underline" href="/api/x/connect">Reconnect X</a></>}</p>}
-            <ol className="mt-4 space-y-3">
-              {!top.length && <li className="rounded-2xl bg-black/[.03] p-4 text-sm text-muted">No picks yet. We skip replies, retweets, link-only posts, posts under 80 characters and ones you&apos;ve already reframed.</li>}
-              {top.map((t) => (
-                <li key={t.id} className="rounded-2xl border border-line p-4">
-                  <p className="line-clamp-4 whitespace-pre-line break-words text-sm">{t.text}</p>
-                  <TweetMetrics m={t.m} />
-                  <p className="mt-2 text-xs font-semibold text-brand">Why it&apos;s picked: {t.why}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted">{t.date}</span>
-                    <button className="btn btn-dark !py-2 !text-xs" disabled={!!busy} onClick={() => { setTweet(""); gen(0, { text: t.text, tweetId: t.id }); }}>
-                      {busy === `t:${t.id}` ? "Reframing…" : "Reframe this →"}
-                    </button>
-                  </div>
-                </li>
-              ))}
+            {syncMsg && <p role={syncErr ? "alert" : "status"} className={`mt-2 text-xs ${syncErr ? "text-red-700" : "text-muted"}`}>{syncMsg}{syncMsg.includes("Reconnect X") && <> · <a className="font-semibold underline" href="/api/x/connect">Reconnect X</a></>}</p>}
+
+            <ol className="mt-4 space-y-2.5">
+              {!list.length && <li className="rounded-xl bg-black/[.03] p-4 text-sm text-muted">No picks yet. We skip replies, retweets, link-only posts, posts under 80 characters and ones you&apos;ve already reframed.</li>}
+              {shown.map((t) => {
+                const sel = picked?.t.id === t.id;
+                const loading = busy === "gen" && pending?.tweetId === t.id;
+                return (
+                  <li key={t.id} className={`rounded-xl px-4 py-3.5 transition ${sel ? "border-2 border-brand bg-[#F5F9FE] px-[15px] py-[13px]" : "border border-line"}`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="truncate rounded-full bg-[#E8F1FB] px-2.5 py-0.5 text-xs font-semibold text-brand">{t.why}</span>
+                      <span className="shrink-0 text-xs text-muted">{t.date}</span>
+                    </div>
+                    <p className="mt-2 line-clamp-3 whitespace-pre-line break-words text-sm leading-[1.5]">{t.text}</p>
+                    <div className="mt-2.5 flex items-center justify-between gap-3">
+                      <span className="min-w-0 text-xs text-muted">{metricsLine(t.m)}</span>
+                      <button type="button" aria-pressed={sel} disabled={!!busy && !loading} onClick={() => { if (!sel || !out) pickTweet(t, list.indexOf(t)); }}
+                        className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${sel ? "bg-brand" : "bg-ink hover:bg-ink/90"}`}>
+                        {loading ? "Reframing…" : sel ? "Selected" : "Reframe this →"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
-          </div>
-        ) : (
-          <div className="card p-5">
-            <h2 className="text-lg">Let Reframe pick your best tweets</h2>
-            <p className="mt-1 text-sm text-muted">Connect X (read-only) and we&apos;ll rank your recent posts against your usual engagement.</p>
-            <a href="/api/x/connect" className="btn btn-dark mt-4">Connect X</a>
+            {list.length > VISIBLE && (
+              <button type="button" onClick={() => setShowAll((s) => !s)} aria-expanded={showAll}
+                className="mt-2.5 min-h-[44px] w-full cursor-pointer rounded-xl border border-dashed border-[#D2D2CC] bg-[#FAFAF8] text-sm font-semibold text-[#3F444C] hover:border-ink/30">
+                {showAll ? "Show less" : `Show ${list.length - VISIBLE} more`}
+              </button>
+            )}
+          </>)}
+        </div>
+
+        <div role="tabpanel" id={`${uid}-panel-paste`} aria-labelledby={`${uid}-tab-paste`} hidden={srcTab !== "paste"} className="p-5">
+          <label className="text-sm font-semibold" htmlFor={`${uid}-paste`}>Paste any tweet</label>
+          <textarea id={`${uid}-paste`} rows={6} className="mt-2 w-full resize-y rounded-xl border border-line bg-white px-3.5 py-3 text-sm leading-[1.5] outline-none focus:border-brand"
+            value={tweet} onChange={(e) => setTweet(e.target.value)} placeholder="Your first 10 customers won't come from ads. They'll come from replies." maxLength={1500} aria-describedby={`${uid}-paste-help`} />
+          <p id={`${uid}-paste-help`} className="mt-1.5 text-xs text-muted">No X account needed. Links are removed before rewriting.</p>
+          <button type="button" disabled={!!busy || tweet.trim().length < 10} onClick={() => { setPicked(null); gen(0, { text: tweet }); }}
+            className="mt-4 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-ink text-sm font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "gen" && pending && !pending.tweetId ? "Reframing…" : "Reframe it →"}
+          </button>
+        </div>
+      </section>
+
+      {/* ---------- LinkedIn versions ---------- */}
+      <section id="result" aria-label="LinkedIn versions" className="min-w-0 flex-[999_1_480px] scroll-mt-6 rounded-2xl border border-line bg-white p-5">
+        <div role="group" aria-label="Format" className="flex flex-wrap gap-2">
+          {FORMATS.map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}
+              className={`inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition ${tab === k ? "bg-ink text-white" : "bg-[#F0F0EC] text-[#3F444C] hover:bg-[#E6E6E1]"}`}>{l}</button>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-xl border border-line" aria-live="polite" aria-busy={busy === "gen"}>
+          {busy === "gen" && pending ? (
+            <div className="p-5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-brand">Reframing</div>
+              <p className="mt-2 line-clamp-3 whitespace-pre-line break-words border-l-2 border-[#CFE0F3] pl-3 text-sm leading-[1.5] text-[#3F444C]">{pending.text}</p>
+              <div className="mt-5 space-y-2.5 motion-safe:animate-pulse" aria-hidden="true">
+                <div className="h-3 w-11/12 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-4/5 rounded-full bg-[#E3EEF9]" />
+                <div className="h-3 w-3/5 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-2/3 rounded-full bg-[#E3EEF9]" />
+              </div>
+              <p className="mt-5 text-center text-sm text-muted">Writing 3 versions…</p>
+            </div>
+          ) : out ? (
+            <article className="p-5">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
+                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}</div></div>
+                <button type="button" onClick={() => setEditing((e) => !e)} aria-pressed={editing}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30">{editing ? "Done" : "Edit"}</button>
+              </div>
+              {editing ? (
+                <textarea aria-label="Edit LinkedIn post" className="mt-4 h-72 w-full rounded-xl border border-line px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-brand" value={text} onChange={(e) => setText(e.target.value)} />
+              ) : (<>
+                <p className="mt-4 whitespace-pre-line break-words text-sm font-semibold leading-relaxed">{hook}</p>
+                {body && (<>
+                  <div id={`${uid}-body`} inert={!expanded} aria-hidden={!expanded}
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                    <div className="overflow-hidden"><p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[#3F444C]">{body}</p></div>
+                  </div>
+                  <button type="button" aria-expanded={expanded} aria-controls={`${uid}-body`} onClick={() => setExpanded((v) => !v)}
+                    className="-ml-1 flex min-h-[44px] cursor-pointer items-center rounded px-1 text-sm font-semibold text-muted hover:underline">
+                    {expanded ? "…show less" : "…see more"}
+                  </button>
+                </>)}
+              </>)}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-muted">
+                <span className={text.length > 3000 ? "text-red-700" : ""}>{text.length.toLocaleString()} / 3,000{hook.length > 210 ? " · hook is long" : ""}</span>
+                <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
+              </div>
+            </article>
+          ) : (
+            <div className="p-5">
+              <div aria-hidden="true" className="opacity-45">
+                <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-full bg-[#E6E6E1]" /><div className="space-y-1.5"><div className="h-2.5 w-28 rounded-full bg-[#E6E6E1]" /><div className="h-2 w-20 rounded-full bg-[#E6E6E1]" /></div></div>
+                <div className="mt-5 space-y-2.5"><div className="h-2.5 w-11/12 rounded-full bg-[#E6E6E1]" /><div className="h-2.5 w-3/4 rounded-full bg-[#E6E6E1]" /><div className="h-2.5 w-1/2 rounded-full bg-[#E6E6E1]" /></div>
+              </div>
+              <div className="pb-4 pt-9 text-center">
+                <p className="font-display text-xl font-bold"><span aria-hidden="true">← </span>Pick a tweet to start</p>
+                <p className="mt-1 text-sm text-muted">You&apos;ll get 3 LinkedIn versions here: Story, Insight and Short.</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" className={`${outline} flex-[1_1_120px]`} disabled={!out || !text.trim()} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+          <button type="button" className={`${outline} flex-[1_1_120px]`} disabled={!!busy || !valid || !canPost} onClick={() => schedule({ type: "now" })}>{busy === "now" ? "Posting…" : "Post now"}</button>
+          <button type="button" aria-expanded={pickTime} disabled={!!busy || !valid || !canPost}
+            onClick={() => { if (!pickTime && !local && nextSlotLocal) setLocal(nextSlotLocal); setPickTime((p) => !p); }}
+            className="inline-flex min-h-[44px] flex-[2_1_240px] cursor-pointer items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-[#CDD0D5]">
+            {nextSlot ? `Schedule · Next slot ${nextSlot}` : "Schedule"}
+          </button>
+        </div>
+        {out && !canPost && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {linkedin.expired ? "Your LinkedIn connection expired." : "Connect LinkedIn to post or schedule."}
+            <a className="font-semibold text-brand underline" href="/api/linkedin/connect">{linkedin.expired ? "Reconnect LinkedIn" : "Connect LinkedIn"}</a>
+          </p>
+        )}
+        {pickTime && valid && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#F6F6F3] p-3">
+            <input type="datetime-local" aria-label="Post date and time" className="min-h-[44px] rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
+              value={local} onChange={(e) => setLocal(e.target.value)} />
+            <span className="text-sm text-muted">{tz}{local && local === nextSlotLocal ? " · your next free slot" : ""}</span>
+            <button type="button" disabled={!!busy || !local} onClick={() => schedule({ type: "at", local })}
+              className="ml-auto inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50">{busy === "at" ? "Scheduling…" : "Schedule"}</button>
           </div>
         )}
-        <div className="card p-5">
-          <label className="text-sm font-semibold" htmlFor="t">{x ? "Or paste any tweet" : "Paste a tweet"}</label>
-          <textarea id="t" className="field mt-3 h-40" value={tweet} onChange={(e) => setTweet(e.target.value)} placeholder="Your first 10 customers won't come from ads. They'll come from replies." maxLength={1500} />
-          <button className="btn btn-dark mt-4 w-full" disabled={!!busy || tweet.trim().length < 10} onClick={() => gen(0, { text: tweet })}>{busy === "gen" && !out ? "Reframing…" : "Reframe it →"}</button>
-        </div>
-      </div>
-
-      <div id="result" className="min-w-0 scroll-mt-6">
-        {!out ? <div className="card grid h-72 place-items-center p-6 text-center text-muted">Your LinkedIn versions appear here.</div> : (<>
-          <div className="rounded-3xl bg-ink p-6 text-white"><div className="text-xs font-semibold uppercase tracking-wider text-white/60">Original on X</div><p className="mt-2 whitespace-pre-wrap break-words text-lg">{src.text}</p></div>
-          <div className="card mt-5 p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="eyebrow">LinkedIn version</span>
-              <div className="flex gap-1 rounded-full bg-black/5 p-1">{TABS.map(([k, l]) => <button key={k} onClick={() => pick(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-white" : "text-muted"}`}>{l}</button>)}</div>
-            </div>
-            <textarea className="field mt-5 h-72 leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-              <span>Lines before the first blank line show above &quot;…see more&quot; · {text.length} / 3,000{lines2.length > 210 ? " · hook is long" : ""}</span>
-              <button className="btn" disabled={!!busy} onClick={() => gen(variation + 1)}>↻ Regenerate</button>
-            </div>
-          </div>
-
-          <div className="card mt-5 p-6">
-            <h3 className="text-lg">Approve &amp; schedule</h3>
-            {!canPost ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="text-muted">{linkedin.expired ? "Your LinkedIn connection expired." : "Connect LinkedIn to post or schedule."}</span>
-                <a className="btn btn-blue" href="/api/linkedin/connect">{linkedin.expired ? "Reconnect LinkedIn" : "Connect LinkedIn"}</a>
-              </div>
-            ) : (<>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button className="btn btn-lg" disabled={!!busy || !valid} onClick={() => schedule({ type: "now" })}>{busy === "now" ? "Posting…" : "Post now"}</button>
-                <button className="btn btn-blue btn-lg" disabled={!!busy || !valid || !nextSlot} onClick={() => schedule({ type: "next" })}>
-                  {busy === "next" ? "Scheduling…" : nextSlot ? `Next free slot · ${nextSlot}` : "No free slot"}
-                </button>
-                <button className="btn btn-lg" aria-expanded={pickTime} disabled={!!busy || !valid} onClick={() => setPickTime((p) => !p)}>Pick a time…</button>
-              </div>
-              {pickTime && (
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <input type="datetime-local" aria-label="Post date and time" className="field !w-auto" value={local} onChange={(e) => setLocal(e.target.value)} />
-                  <span className="text-sm text-muted">{tz}</span>
-                  <button className="btn btn-dark" disabled={!!busy || !local || !valid} onClick={() => schedule({ type: "at", local })}>{busy === "at" ? "Scheduling…" : "Schedule"}</button>
-                </div>
-              )}
-            </>)}
-          </div>
-        </>)}
-        {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-right text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/dashboard/queue">View queue</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
-      </div>
+        {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/dashboard/queue">View queue</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
+      </section>
     </div>
   );
 }

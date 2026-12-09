@@ -85,16 +85,35 @@ export function scoreOf(t: Metrics, b: Baseline) {
   }
   return { score: rel, rel, rateRel: null as number | null };
 }
-export function whyPicked(t: Metrics, b: Baseline) {
-  const { rel, rateRel } = scoreOf(t, b);
-  const parts = [`${rel.toFixed(1)}× your usual engagement`];
-  if (rateRel !== null && t.impressionCount > 0) parts.push(`${((engagement(t) / t.impressionCount) * 100).toFixed(1)}% engagement rate${rateRel >= 1.2 ? ` (${rateRel.toFixed(1)}× your norm)` : ""}`);
-  return parts.join(" · ");
+/**
+ * Badge per picked tweet. A rank label ("#1 engagement this month", "Most views", …) goes only to the tweet that really holds
+ * that top spot in the list. "N× your usual engagement" is used only when the median is big enough (≥ 5) for the ratio to mean something.
+ */
+export function reasons(list: Metrics[], b: Baseline): string[] {
+  const out: (string | null)[] = list.map(() => null);
+  const ranks: [string, (t: Metrics) => number][] = [
+    ["#1 engagement this month", engagement], ["Most views", (t) => t.impressionCount],
+    ["Most replies", (t) => t.replyCount], ["Most bookmarks", (t) => t.bookmarkCount],
+  ];
+  for (const [label, key] of ranks) {
+    let best = 0, bi = -1;
+    list.forEach((t, i) => { if (key(t) > best) { best = key(t); bi = i; } });
+    if (bi >= 0 && out[bi] === null) out[bi] = label;
+  }
+  return out.map((r, i) => {
+    if (r) return r;
+    const rel = engagement(list[i]) / Math.max(b.engagement, 1);
+    if (b.engagement >= 5 && rel >= 1.2) return `${rel.toFixed(1)}× your usual engagement`;
+    return i < 5 ? "Top 5 this month" : "Top 10 this month";
+  });
 }
 
 const URL_RE = /https?:\/\/\S+/g;
+/** Removes links (X wraps every one as t.co) and the gaps they leave. Used for display and for the text sent to the AI. */
+export const stripLinks = (text: string) =>
+  text.replace(URL_RE, "").replace(/[ \t]+$/gm, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 /** Skip short tweets and link-only tweets. */
-export const eligible = (text: string) => text.trim().length >= 80 && text.replace(URL_RE, "").replace(/\s+/g, "").length > 0;
+export const eligible = (text: string) => text.trim().length >= 80 && stripLinks(text).length > 0;
 
 export async function rescore(userId: string) {
   const all = await db.select().from(tweets).where(eq(tweets.userId, userId));
@@ -108,7 +127,10 @@ export async function rescore(userId: string) {
 export async function topTweets(userId: string, limit = 10) {
   const all = await db.select().from(tweets).where(eq(tweets.userId, userId)).orderBy(desc(tweets.score));
   const b = baseline(all);
-  return all.filter((t) => !t.used && eligible(t.text) && t.score > 0).slice(0, limit).map((t) => ({ ...t, why: whyPicked(t, b) }));
+  const picked = all.filter((t) => !t.used && t.score > 0 && eligible(t.text))
+    .map((t) => ({ ...t, text: stripLinks(t.text) })).filter((t) => t.text).slice(0, limit);
+  const why = reasons(picked, b);
+  return picked.map((t, i) => ({ ...t, why: why[i] }));
 }
 
 // ---------- sync ----------

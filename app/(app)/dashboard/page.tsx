@@ -3,13 +3,23 @@ import Reframer from "@/components/Reframer";
 import { requirePaidUser } from "@/lib/session";
 import { db, schema } from "@/lib/db";
 import { fmtDay, fmtTime } from "@/lib/slots";
-import { nextFreeSlot } from "@/lib/publish";
+import { nextFreeSlot, utcToLocal } from "@/lib/publish";
 import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
 import { MANUAL_SYNCS_PER_DAY, topTweets } from "@/lib/x";
 
 export const metadata = { title: "Reframe — dashboard" };
 const ERRORS: Record<string, string> = { x: "Couldn't connect X. Try again.", x_config: "X isn't configured yet (X_CLIENT_ID missing)." };
+
+const ymd = (d: Date, tz: string) => utcToLocal(d, tz).slice(0, 10);
+/** "today 8:44 PM", "yesterday 9:02 AM", else "Mon, Dec 7 8:44 PM". */
+function relDay(d: Date, tz: string) {
+  const now = new Date();
+  const day = ymd(d, tz) === ymd(now, tz) ? "today" : ymd(d, tz) === ymd(new Date(now.getTime() - 864e5), tz) ? "yesterday" : fmtDay(d, tz);
+  return `${day} ${fmtTime(d, tz)}`;
+}
+const weekday = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
+const shortDate = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const u = await requirePaidUser();
@@ -22,22 +32,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const top = x ? await topTweets(u.id) : [];
   const syncsUsed = x ? await getCount(`xsync:${u.id}`) : 0;
+  // Within the coming week the weekday is unambiguous ("Tue 8:30 AM"); further out, add the date.
+  const nextSlot = n ? `${n.getTime() - Date.now() < 6 * 864e5 ? weekday(n, tz) : fmtDay(n, tz)} ${fmtTime(n, tz)}` : null;
   return (
     <>
-      <h1 className="text-4xl">Ready to reframe</h1>
-      <p className="mt-2 text-lg text-muted">{x ? "Pick one of your top tweets, or paste any tweet." : "Paste a tweet that did well and pick a LinkedIn version."}</p>
+      <h1 className="text-[34px] leading-tight">Ready to reframe</h1>
+      <p className="mt-1.5 text-base text-muted">Pick one of your top tweets, or paste any tweet.</p>
       {sp.error && ERRORS[sp.error] && <p role="alert" className="mt-4 text-sm text-red-700">{ERRORS[sp.error]}</p>}
       <Reframer
         tz={tz}
-        nextSlot={n ? `${fmtDay(n, tz)} ${fmtTime(n, tz)}` : null}
-        linkedin={{ connected: li.connected, expired: li.expired }}
+        nextSlot={nextSlot}
+        nextSlotLocal={n ? utcToLocal(n, tz) : null}
+        linkedin={{ connected: li.connected, expired: li.expired, name: li.name }}
         x={x ? {
           username: x.username, error: x.lastError,
-          lastSynced: x.lastSyncedAt ? `${fmtDay(x.lastSyncedAt, tz)} ${fmtTime(x.lastSyncedAt, tz)}` : null,
+          lastSynced: x.lastSyncedAt ? relDay(x.lastSyncedAt, tz) : null,
           syncsLeft: Math.max(0, MANUAL_SYNCS_PER_DAY - syncsUsed),
         } : null}
         top={top.map((t) => ({
-          id: t.id, text: t.text, why: t.why, date: fmtDay(t.createdAt, tz),
+          id: t.id, text: t.text, why: t.why, date: shortDate(t.createdAt, tz),
           m: { likes: t.likeCount, retweets: t.retweetCount, replies: t.replyCount, quotes: t.quoteCount, bookmarks: t.bookmarkCount, impressions: t.impressionCount },
         }))}
       />

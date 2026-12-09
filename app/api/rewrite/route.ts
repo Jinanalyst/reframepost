@@ -3,7 +3,7 @@ import { z } from "zod";
 import { rewrite } from "@/lib/ai/rewrite";
 import { consume, LIMITS } from "@/lib/usage";
 import { currentUser, hasAccess } from "@/lib/session";
-import { getTweet, markUsed } from "@/lib/x";
+import { getTweet, markUsed, stripLinks } from "@/lib/x";
 
 const Body = z.object({
   tweet: z.string().trim().min(10).max(4000).optional(),
@@ -41,7 +41,8 @@ async function handle(req: NextRequest) {
   } else if (tweet.length > 1500) {
     return NextResponse.json({ error: "Paste the tweet text (10–1500 characters)." }, { status: 400 });
   }
-  if (/^https?:\/\/\S+$/.test(tweet)) return NextResponse.json({ error: "Links aren't supported yet — paste the tweet text." }, { status: 400 });
+  tweet = stripLinks(tweet); // t.co links are noise to the model and don't belong in the post
+  if (tweet.length < 10) return NextResponse.json({ error: "That's only a link. Paste the tweet text itself." }, { status: 400 });
   if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
