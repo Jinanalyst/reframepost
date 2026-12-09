@@ -33,8 +33,8 @@ async function handle(req: NextRequest) {
   if (!(await consume(key, limit)))
     return NextResponse.json({ error: paid ? "You've used all 50 reframes today. Resets at midnight." : "Free limit reached (3/day). Get lifetime access for 50 a day." }, { status: 429 });
   try {
-    const outputs = await rewrite(parsed.data.tweet, paid ? user!.voiceSamples ?? [] : [], parsed.data.variation ?? 0);
-    return NextResponse.json({ outputs });
+    const { outputs, versions } = await rewrite(parsed.data.tweet, paid ? user!.voiceSamples ?? [] : [], parsed.data.variation ?? 0);
+    return NextResponse.json({ outputs, versions });
   } catch (e) {
     console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });
