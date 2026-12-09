@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { currentUser, hasAccess } from "@/lib/session";
-import { splitPlain } from "@/lib/ai/rewrite";
+import { FORMATS, splitPlain } from "@/lib/ai/rewrite";
 import { linkedinStatus } from "@/lib/linkedin";
 import { localToUtc, nextFreeSlot, runOne } from "@/lib/publish";
 import { getTweet } from "@/lib/x";
@@ -45,7 +45,7 @@ async function resolveWhen(u: U, when: z.infer<typeof When>): Promise<Date | Nex
 const Create = z.object({
   sourceText: z.string().max(4000),
   tweetId: z.string().regex(/^\d{1,32}$/).optional(),
-  format: z.enum(["story", "insight", "short"]),
+  format: z.enum(FORMATS),
   text: Text,
   when: When,
 });

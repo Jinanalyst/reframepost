@@ -1,3 +1,4 @@
+import type { Format } from "../ai/formats"; // relative: drizzle-kit also loads this file
 import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex } from "drizzle-orm/mysql-core";
 
 // New tables use DATETIME holding UTC (Drizzle writes/reads them as UTC strings), so no
@@ -23,14 +24,14 @@ export const drafts = mysqlTable("drafts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   userId: varchar("user_id", { length: 36 }).notNull(),
   tweetId: varchar("tweet_id", { length: 32 }),
-  format: varchar("format", { length: 10 }), // story|insight|short
+  format: varchar("format", { length: 10 }), // story|insight|list|contrarian|short ("contrarian" is exactly 10)
   hook: text("hook"),
   body: text("body"),
   status: varchar("status", { length: 20 }).notNull().default("draft"), // draft|approved|scheduled|posted|failed
   sourceText: text("source_text").notNull(),
   // Legacy columns, still read for rows created before scheduled_posts existed.
   sourceUrl: varchar("source_url", { length: 500 }),
-  outputs: json("outputs").$type<{ story: string; insight: string; short: string }>(),
+  outputs: json("outputs").$type<Partial<Record<Format, string>>>(), // drafts made before List/Contrarian have 3 keys
   finalText: text("final_text"),
   scheduledAt: timestamp("scheduled_at"),
   postedAt: timestamp("posted_at"),

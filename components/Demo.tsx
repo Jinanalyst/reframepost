@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { Format } from "@/lib/ai/rewrite";
+import type { Format } from "@/lib/ai/formats";
 
 type Post = { hook: string; body: string };
 type Out = Record<Format, Post>;
@@ -17,11 +17,15 @@ const SAMPLE = "Shipped 14 features last month. Users asked for 2 of them.\n\nBu
 const SAMPLE_OUT: Out = {
   story: { hook: "Last month I shipped 14 features.\nUsers had asked for 2 of them.", body: "The other 12 felt like progress. Then I looked at usage.\n\nShipping is easy to measure. Value isn't.\n\nWhat's one feature you built that nobody asked for?" },
   insight: { hook: "Shipping is easy to measure.\nValue isn't.", body: "14 features last month. Only 2 were requested by users.\n\nThe hardest skill in indie hacking isn't building more. It's building less, on purpose.\n\nWhat did you cut this month?" },
+  list: { hook: "14 features in one month taught me 3 things:", body: "1. Shipping is not the same as delivering value.\nOnly 2 of the 14 were features users asked for.\n\n2. Busy feels like progress.\nThe other 12 kept me moving, not growing.\n\n3. Building less is the real skill.\nIt's the hardest one in indie hacking.\n\nWhich one would you add?" },
+  contrarian: { hook: "Everyone says shipping more is progress.\nIt isn't.", body: "Last month I shipped 14 features.\nUsers asked for 2 of them.\n\nThe other 12 made me feel productive.\nThey didn't make the product better.\n\nVolume is easy to measure. Value isn't.\n\nSo build less, on purpose. Start from what users ask for.\n\nAgree or disagree?" },
   short: { hook: "I shipped 14 features last month.\nUsers asked for 2.", body: "Building less is the hardest skill in indie hacking." },
 };
 const TABS: [Format, string, string][] = [
   ["story", "Story", "For people who like the journey."],
   ["insight", "Insight", "For people who want the takeaway."],
+  ["list", "List", "Numbered lessons or takeaways."],
+  ["contrarian", "Contrarian", "Challenge a common belief."],
   ["short", "Short", "For people who skim."],
 ];
 const CHECKS = ["Hook lands above “…see more”", "Your words, your point, no AI filler", "Ends with a line that invites replies"];
@@ -136,7 +140,7 @@ export default function Demo() {
           ) : (
             <div className="min-w-0 rounded-3xl bg-slate-100/80 p-4 sm:p-5">
               <div className="mb-4 flex flex-wrap items-center gap-2">
-                <span className="chip bg-blue-50 text-[11px] text-brand">in · 3 versions{live ? " · preview" : " · example"}</span>
+                <span className="chip bg-blue-50 text-[11px] text-brand">in · 5 versions{live ? " · preview" : " · example"}</span>
                 <div role="tablist" className="flex flex-wrap gap-2">
                   {TABS.map(([k, l]) => (
                     <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}

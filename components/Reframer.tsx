@@ -2,14 +2,14 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Format = "story" | "insight" | "short";
+import { FORMATS as FORMAT_IDS, FORMAT_LABELS, type Format } from "@/lib/ai/formats";
 type Out = Record<Format, string>;
 type Metrics = { likes: number; retweets: number; replies: number; quotes: number; bookmarks: number; impressions: number };
 export type TopTweet = { id: string; text: string; why: string; date: string; m: Metrics };
 type XInfo = { username: string; lastSynced: string | null; syncsLeft: number; error: string | null } | null;
 type Source = { text: string; tweetId?: string };
 
-const FORMATS: [Format, string][] = [["story", "Story"], ["insight", "Insight"], ["short", "Short"]];
+const FORMATS: [Format, string][] = FORMAT_IDS.map((k) => [k, FORMAT_LABELS[k]]);
 const VISIBLE = 5;
 const n = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v));
 const count = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? one : many}`;
@@ -210,7 +210,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
                 <div className="h-3 w-11/12 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-4/5 rounded-full bg-[#E3EEF9]" />
                 <div className="h-3 w-3/5 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-2/3 rounded-full bg-[#E3EEF9]" />
               </div>
-              <p className="mt-5 text-center text-sm text-muted">Writing 3 versions…</p>
+              <p className="mt-5 text-center text-sm text-muted">Writing 5 versions…</p>
             </div>
           ) : out ? (
             <article className="p-5">
@@ -249,7 +249,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
               </div>
               <div className="pb-4 pt-9 text-center">
                 <p className="font-display text-xl font-bold"><span aria-hidden="true">← </span>Pick a tweet to start</p>
-                <p className="mt-1 text-sm text-muted">You&apos;ll get 3 LinkedIn versions here: Story, Insight and Short.</p>
+                <p className="mt-1 text-sm text-muted">You&apos;ll get 5 LinkedIn versions here: Story, Insight, List, Contrarian and Short.</p>
               </div>
             </div>
           )}

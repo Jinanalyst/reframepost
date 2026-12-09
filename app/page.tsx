@@ -33,7 +33,7 @@ export default function Home() {
       <section className="px-6 pb-10 pt-10 text-center">
         <span className="chip gap-2 bg-blue-50 text-[11px] text-brand"><i className="h-1.5 w-1.5 rounded-full bg-brand" />Try it below · no login</span>
         <h1 className="mt-5 text-5xl sm:text-6xl">Same idea. LinkedIn frame.</h1>
-        <p className="mx-auto mt-5 max-w-lg text-base text-muted">Your tweet already proved the idea works. Reframe rewrites it three ways for LinkedIn, in your voice, ready to schedule.</p>
+        <p className="mx-auto mt-5 max-w-lg text-base text-muted">Your tweet already proved the idea works. Reframe rewrites it five ways for LinkedIn, in your voice, ready to schedule.</p>
       </section>
       <Demo />
 

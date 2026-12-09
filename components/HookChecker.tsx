@@ -131,7 +131,7 @@ export default function HookChecker() {
       <section className="mt-7 flex flex-col items-start justify-between gap-5 rounded-3xl bg-ink px-7 py-8 text-white sm:flex-row sm:items-center">
         <div>
           <h2 className="text-2xl">Hook fixed. Now take it to LinkedIn.</h2>
-          <p className="mt-2 max-w-md text-sm text-white/80">Reframe turns this tweet into three LinkedIn posts in your voice and schedules them. $49 once, no subscription.</p>
+          <p className="mt-2 max-w-md text-sm text-white/80">Reframe turns this tweet into five LinkedIn posts in your voice and schedules them. $49 once, no subscription.</p>
         </div>
         <Link href={reframeHref} className="btn shrink-0 !text-ink">Reframe this tweet →</Link>
       </section>
