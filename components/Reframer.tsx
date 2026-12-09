@@ -19,16 +19,16 @@ export default function Reframer({ nextSlot }: { nextSlot: string }) {
   async function gen(v: number) {
     setBusy(true); setMsg({ t: "" });
     const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tweet, variation: v }) });
-    const j = await r.json(); setBusy(false);
-    if (!r.ok) return setMsg({ t: j.error });
+    const j = await r.json().catch(() => ({})); setBusy(false);
+    if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
     setSrc(tweet); setOut(j.outputs); setVariation(v); setText(j.outputs[tab]); router.refresh();
   }
   function pick(k: keyof Out) { setTab(k); if (out) setText(out[k]); }
   async function send(action: "queue" | "now") {
     setBusy(true); setMsg({ t: "" });
     const r = await fetch("/api/queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, sourceText: src, outputs: out, finalText: text }) });
-    const j = await r.json(); setBusy(false);
-    if (!r.ok) return setMsg({ t: j.error, reconnect: j.disconnected });
+    const j = await r.json().catch(() => ({})); setBusy(false);
+    if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.disconnected });
     setMsg({ t: action === "now" ? "Posted to LinkedIn." : `Added to queue — goes out ${nextSlot}.`, ok: true }); router.refresh();
   }
   const lines2 = text.split("\n").filter(Boolean).slice(0, 2).join(" ");

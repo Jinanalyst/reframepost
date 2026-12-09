@@ -6,7 +6,18 @@ import { currentUser } from "@/lib/session";
 
 const Body = z.object({ tweet: z.string().trim().min(10).max(1500), variation: z.number().int().min(0).max(9).optional() });
 
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error("rewrite failed", e);
+    return NextResponse.json({ error: "Something went wrong on our side. Try again in a moment." }, { status: 500 });
+  }
+}
+
+async function handle(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Paste the tweet text (10–1500 characters)." }, { status: 400 });
   if (/^https?:\/\/\S+$/.test(parsed.data.tweet)) return NextResponse.json({ error: "Links aren't supported yet — paste the tweet text." }, { status: 400 });
@@ -21,7 +32,8 @@ export async function POST(req: NextRequest) {
   try {
     const outputs = await rewrite(parsed.data.tweet, paid ? user!.voiceSamples ?? [] : [], parsed.data.variation ?? 0);
     return NextResponse.json({ outputs });
-  } catch {
+  } catch (e) {
+    console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });
   }
 }

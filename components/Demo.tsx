@@ -16,8 +16,8 @@ export default function Demo() {
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tweet }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Server error. Please try again.");
       setOut(j.outputs);
     } catch (e) { setErr(e instanceof Error ? e.message : "Something went wrong."); }
     setBusy(false);
