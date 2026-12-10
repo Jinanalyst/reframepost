@@ -2,9 +2,10 @@ import Link from "next/link";
 import Script from "next/script";
 import Logo from "@/components/Logo";
 import Demo from "@/components/Demo";
+import ProcessClip from "@/components/ProcessClip";
 
 // ---- Content still to be filled in. A section (or block) whose content is empty is not rendered. ----
-/** 30s video: pick a tweet, rewrite, schedule. A video file URL (mp4/webm). */
+/** Optional real screen recording (mp4/webm, silent). Empty = the drawn ProcessClip plays instead. */
 const VIDEO_URL = "";
 /** 2-3 real customer posts on X, as full post URLs (https://x.com/<user>/status/<id>). */
 const CUSTOMER_POSTS: string[] = [];
@@ -58,20 +59,6 @@ export default function Home() {
       </section>
       <Demo />
 
-      {/* 2. Video (hidden until the video and customer posts exist) */}
-      {(VIDEO_URL || CUSTOMER_POSTS.length > 0) && (
-        <section className="mx-auto mt-24 max-w-6xl px-6">
-          <h2 className="text-4xl">Watch a tweet become a LinkedIn post</h2>
-          {VIDEO_URL && <video className="mt-8 w-full rounded-3xl border border-line" src={VIDEO_URL} controls playsInline preload="metadata" />}
-          {CUSTOMER_POSTS.length > 0 && (<>
-            <div className="mt-8 grid gap-4 md:grid-cols-3">
-              {CUSTOMER_POSTS.map((url) => <blockquote key={url} className="twitter-tweet"><a href={url}>{url}</a></blockquote>)}
-            </div>
-            <Script src="https://platform.twitter.com/widgets.js" strategy="lazyOnload" />
-          </>)}
-        </section>
-      )}
-
       {/* 3. How it works */}
       <section id="how" className="mx-auto mt-24 max-w-6xl px-6">
         <div className="eyebrow !text-[10px]">How it works</div>
@@ -81,6 +68,21 @@ export default function Home() {
             <div key={n} className="card !rounded-2xl p-5"><div className="text-[11px] font-semibold text-brand">{n}</div><h3 className="mt-4 text-lg">{t}</h3><p className="mt-2 text-xs leading-relaxed text-muted">{d}</p></div>
           ))}
         </div>
+      </section>
+
+      {/* Video: the whole flow in one silent, looping clip. A real recording in VIDEO_URL replaces it. */}
+      <section className="mx-auto mt-24 max-w-4xl px-6">
+        <h2 className="text-center text-4xl">Watch a tweet become a LinkedIn post</h2>
+        <p className="mt-3 text-center text-sm text-muted">Pick a tweet, approve the rewrite, and it posts on schedule.</p>
+        <div className="mt-8">
+          {VIDEO_URL ? <video className="w-full rounded-[28px] border border-line" src={VIDEO_URL} autoPlay muted loop playsInline preload="metadata" /> : <ProcessClip />}
+        </div>
+        {CUSTOMER_POSTS.length > 0 && (<>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {CUSTOMER_POSTS.map((url) => <blockquote key={url} className="twitter-tweet"><a href={url}>{url}</a></blockquote>)}
+          </div>
+          <Script src="https://platform.twitter.com/widgets.js" strategy="lazyOnload" />
+        </>)}
       </section>
 
       {/* 4. Gallery (hidden until there are real examples) */}
