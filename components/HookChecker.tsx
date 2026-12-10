@@ -19,13 +19,45 @@ function XMark({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.1l-4.8-6.3L6.6 22H3.5l7.3-8.3L1 2h6.3l4.3 5.7L18.9 2Zm-1.1 18.2h1.7L6.3 3.7H4.5l13.3 16.5Z" /></svg>;
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, large }: { text: string; large?: boolean }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="btn shrink-0 !px-3.5 !py-1.5 !text-xs"
+    <button type="button" className={large ? "btn shrink-0 !py-2" : "btn shrink-0 !px-3.5 !py-1.5 !text-xs"}
       onClick={() => navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }).catch(() => {})}>
       {done ? "Copied" : "Copy"}
     </button>
+  );
+}
+
+/** "Your tweet, sharpened": the AI's full rewrite, editable, ready to post or take to LinkedIn. */
+function SharpenedTweet({ initial }: { initial: string }) {
+  const [text, setText] = useState(initial);
+  const len = text.length;
+  const over = len > MAX;
+  const empty = !text.trim();
+  // X's own composer, pre-filled. No X API: the visitor posts it themselves.
+  const postHref = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+  const linkedinHref = `/?tweet=${encodeURIComponent(text.trim())}#try`;
+  return (
+    <div className="mt-8">
+      <h2 className="text-xl">Your tweet, sharpened</h2>
+      <p className="mt-1 text-sm text-muted">Your draft, rewritten in your words. Edit it before you post.</p>
+      <textarea aria-label="Your tweet, sharpened" className="mt-4 h-40 w-full resize-y rounded-2xl border border-line bg-black/[.02] p-4 text-[15px] leading-relaxed outline-none focus:border-brand"
+        value={text} onChange={(e) => setText(e.target.value)} />
+      <p className="mt-1.5 text-right text-xs text-muted" aria-live="polite">
+        <span className={over ? "font-semibold text-red-700" : ""}>{len}/{MAX}</span>
+        {over && <span className="text-red-700"> · trim {len - MAX} to post</span>}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {over || empty ? (
+          <button type="button" className="btn btn-dark !py-2" disabled aria-disabled="true"><XMark />Post on X</button>
+        ) : (
+          <a href={postHref} target="_blank" rel="noopener noreferrer" className="btn btn-dark !py-2"><XMark />Post on X</a>
+        )}
+        <CopyButton text={text} large />
+        <Link href={linkedinHref} className="ml-auto text-sm font-semibold text-brand hover:underline">Turn into LinkedIn post →</Link>
+      </div>
+    </div>
   );
 }
 
@@ -116,6 +148,9 @@ export default function HookChecker() {
               </div>
             ))}
           </div>
+
+          {/* Hidden when the AI's rewrite didn't pass (over 280 characters even after a retry). key: fresh text per check. */}
+          {result.recommended_tweet && <SharpenedTweet key={result.recommended_tweet} initial={result.recommended_tweet} />}
 
           <h2 className="mt-8 text-xl">Stronger first lines</h2>
           <ul className="mt-4 space-y-3">
