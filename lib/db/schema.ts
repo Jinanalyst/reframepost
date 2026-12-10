@@ -24,7 +24,10 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-/** One approved LinkedIn post. Legacy rows (before hook/body) only have final_text. */
+/**
+ * One LinkedIn post. It can be published only while approved_at is set: only the user's own "Approve & schedule"
+ * (or "Approve & post now") click sets it, and any change to the content clears it. Legacy rows (before hook/body) only have final_text.
+ */
 export const drafts = mysqlTable("drafts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   userId: varchar("user_id", { length: 36 }).notNull(),
@@ -32,7 +35,8 @@ export const drafts = mysqlTable("drafts", {
   format: varchar("format", { length: 10 }), // story|insight|list|contrarian|short ("contrarian" is exactly 10)
   hook: text("hook"),
   body: text("body"),
-  status: varchar("status", { length: 20 }).notNull().default("draft"), // draft|approved|scheduled|posted|failed
+  status: varchar("status", { length: 20 }).notNull().default("draft"), // draft|scheduled|posted|failed
+  approvedAt: utc("approved_at"), // null = draft: never approved, or changed since it was approved
   sourceText: text("source_text").notNull(),
   // Legacy columns, still read for rows created before scheduled_posts existed.
   sourceUrl: varchar("source_url", { length: 500 }),
@@ -51,7 +55,7 @@ export const scheduledPosts = mysqlTable("scheduled_posts", {
   draftId: varchar("draft_id", { length: 36 }).notNull(),
   userId: varchar("user_id", { length: 36 }).notNull(),
   scheduledAt: utc("scheduled_at").notNull(),
-  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending|processing|posted|failed
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // draft|pending|processing|posted|failed. Only pending rows are claimed; draft = waiting for approval
   attempts: int("attempts").notNull().default(0),
   nextAttemptAt: utc("next_attempt_at"), // set by retry backoff; due = COALESCE(next_attempt_at, scheduled_at)
   claimToken: varchar("claim_token", { length: 36 }),

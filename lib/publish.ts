@@ -16,6 +16,10 @@ export const sqlUtc = (d: Date) => d.toISOString().slice(0, 19).replace("T", " "
 export const postText = (d: { hook: string | null; body: string | null; finalText: string | null }) =>
   d.hook ? (d.body ? `${d.hook}\n\n${d.body}` : d.hook) : d.finalText ?? "";
 
+export const NOT_APPROVED = "Not approved yet. Approve it to schedule.";
+/** Approved = the user clicked Approve and hasn't changed the post since (an edit clears approved_at). */
+export const isApproved = (d: { approvedAt: Date | null; status: string }) => d.approvedAt !== null && d.status === "scheduled";
+
 /** Claims due rows atomically: a single UPDATE flips pending→processing with a unique token, so overlapping runs never get the same row. */
 async function claim(where: ReturnType<typeof sql>, limit: number) {
   const token = randomUUID(), now = new Date();
@@ -33,6 +37,12 @@ async function postRow(row: typeof sp.$inferSelect, interactive = false) {
   const d = (await db.select().from(drafts).where(eq(drafts.id, row.draftId)).limit(1))[0];
   const attempts = row.attempts + 1;
   const mine = and(eq(sp.id, row.id), eq(sp.claimToken, row.claimToken!));
+  // Last check before anything reaches LinkedIn: no approval, no post. The row goes back to draft untouched.
+  if (d && !isApproved(d)) {
+    await db.update(sp).set({ status: "draft", claimToken: null, nextAttemptAt: null, lastError: NOT_APPROVED }).where(mine);
+    await db.update(drafts).set({ status: "draft" }).where(eq(drafts.id, d.id));
+    return "unapproved" as const;
+  }
   try {
     if (!d) throw new LinkedInError("Draft was deleted.", false, true);
     const urn = await postToLinkedIn(row.userId, postText(d), await loadImages(d.id));
@@ -61,13 +71,17 @@ export async function runDue(limit = 10) {
   await db.execute(sql`UPDATE scheduled_posts SET status = 'failed', claim_token = NULL,
     last_error = 'Interrupted while posting. Check LinkedIn before retrying.'
     WHERE status = 'processing' AND locked_at < ${sqlUtc(new Date(Date.now() - STUCK_MIN * 60e3))}`);
+  // Anything queued without a current approval goes back to draft instead of waiting to be claimed.
+  await db.execute(sql`UPDATE scheduled_posts SET status = 'draft', next_attempt_at = NULL, last_error = ${NOT_APPROVED}
+    WHERE status = 'pending' AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id = scheduled_posts.draft_id
+      AND d.approved_at IS NOT NULL AND d.status = 'scheduled')`);
   const rows = await claim(sql`COALESCE(next_attempt_at, scheduled_at) <= ${now}`, limit);
-  const out = { claimed: rows.length, posted: 0, failed: 0, retry: 0 };
+  const out = { claimed: rows.length, posted: 0, failed: 0, retry: 0, unapproved: 0 };
   for (const r of rows) out[await postRow(r)]++;
   return out;
 }
 
-/** Post one row right now (the "Post now" button) through the same lock. */
+/** Post one row right now ("Approve & post now", Retry) through the same lock and the same approval check. */
 export async function runOne(id: string) {
   const [row] = await claim(sql`id = ${id}`, 1);
   if (!row) return null;

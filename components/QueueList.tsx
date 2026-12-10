@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Item = { id: string; text: string; status: string; day: string; time: string; local: string; retrying: string | null; images: number };
+type Item = { id: string; text: string; status: string; day: string; time: string; local: string; retrying: string | null; note: string | null; images: number };
 type Recent = { id: string; text: string; status: string; error: string | null; attempts: number; when: string; url: string; images: number; imageFailed: boolean };
 type When = { type: "now" } | { type: "next" } | { type: "at"; local: string };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -29,13 +29,17 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
   const cancel = (id: string) => call("DELETE", undefined, `?id=${id}`);
   const retry = (id: string) => call("PATCH", { id, retry: true });
   const postWithoutImages = (id: string) => call("PATCH", { id, retry: true, dropImages: true });
-  async function saveEdit() { if (edit && (await call("PATCH", { id: edit.id, text: edit.text }))) setEdit(null); }
+  const approve = (id: string) => call("PATCH", { id, approve: true });
+  // Saving an edit always sends the post back to draft; "Approve & schedule" saves and re-approves in one click.
+  async function saveEdit(andApprove: boolean) { if (edit && (await call("PATCH", { id: edit.id, text: edit.text, ...(andApprove ? { approve: true } : {}) }))) setEdit(null); }
   async function move(when: When) { if (resched && (await call("PATCH", { id: resched.id, when }))) setResched(null); }
   async function saveSlots() {
     const r = await fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slots: { days, time } }) });
     if (r.ok) { setEditSlots(false); router.refresh(); }
   }
   const modal = "fixed inset-0 z-10 grid place-items-center bg-black/40 p-4";
+  const drafts = items.filter((it) => it.status === "draft");
+  const queued = items.filter((it) => it.status !== "draft");
 
   return (
     <>
@@ -45,9 +49,30 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
       </div>
       {err.t && <p role="alert" className="mt-4 text-sm text-red-700">{err.t} {err.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
 
-      <div className="mt-8 space-y-4">
-        {!items.length && <div className="card p-8 text-center text-muted">Nothing scheduled. Reframe a tweet and pick a time.</div>}
-        {items.map((it, idx) => (
+      {drafts.length > 0 && (<>
+        <h2 className="mt-8 text-xl">Waiting for your approval</h2>
+        <p className="mt-1 text-sm text-muted">Drafts never post. Approve one to put it back in the queue.</p>
+        <div className="mt-4 space-y-4">
+          {drafts.map((it) => (
+            <div key={it.id} className="card flex flex-wrap items-start gap-4 border-dashed p-5 sm:flex-nowrap sm:items-center">
+              <div className="w-28 shrink-0"><div className="font-semibold text-muted">Draft</div><div className="text-xs text-muted">was {it.day} {it.time}</div></div>
+              <div className="min-w-0 flex-1 basis-48"><p className="break-words text-[15px]">{first(it.text)}</p>
+                {it.images > 0 && <span className="chip mr-2 mt-2 bg-black/5 text-muted">{imgLabel(it.images)}</span>}
+                <span className="chip mt-2 bg-amber-50 text-amber-800">Needs approval</span>
+                {it.note && <p className="mt-2 text-xs text-amber-800">{it.note}</p>}</div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button className="btn !py-2" onClick={() => setEdit(it)}>Edit</button>
+                <button className="btn !py-2" disabled={!!busy} onClick={() => cancel(it.id)}>Remove</button>
+                <button className="btn btn-dark !py-2" disabled={!!busy} onClick={() => approve(it.id)}>{busy === `PATCH${it.id}` ? "Approving…" : "Approve & schedule"}</button>
+              </div>
+            </div>))}
+        </div>
+      </>)}
+
+      {drafts.length > 0 && <h2 className="mt-12 text-xl">Scheduled</h2>}
+      <div className={drafts.length ? "mt-4 space-y-4" : "mt-8 space-y-4"}>
+        {!queued.length && <div className="card p-8 text-center text-muted">Nothing scheduled. Reframe a tweet, then approve and schedule it.</div>}
+        {queued.map((it, idx) => (
           <div key={it.id} className="card flex flex-wrap items-start gap-4 p-5 sm:flex-nowrap sm:items-center">
             <div className="w-28 shrink-0"><div className="font-semibold">{it.day}</div><div className="text-muted">{it.time}</div></div>
             <div className="min-w-0 flex-1 basis-48"><p className="break-words text-[15px]">{first(it.text)}</p>
@@ -83,9 +108,11 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
       </div>
 
       {edit && (<div className={modal}><div role="dialog" aria-modal="true" aria-label="Edit post" className="card w-full max-w-xl p-6">
-        <h3 className="text-xl">Edit post</h3><textarea className="field mt-4 h-64" value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+        <h3 className="text-xl">Edit post</h3><p className="mt-1 text-sm text-muted">Saving moves it back to draft. It won&apos;t post until you approve it again.</p><textarea className="field mt-4 h-64" value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
         <div className="mt-2 text-xs text-muted">{edit.text.length} / 3,000 · lines before the first blank line show above &quot;…see more&quot;</div>
-        <div className="mt-4 flex justify-end gap-2"><button className="btn" onClick={() => setEdit(null)}>Close</button><button className="btn btn-dark" disabled={!!busy || !edit.text.trim() || edit.text.length > 3000} onClick={saveEdit}>Save</button></div></div></div>)}
+        <div className="mt-4 flex flex-wrap justify-end gap-2"><button className="btn" onClick={() => setEdit(null)}>Close</button>
+          <button className="btn" disabled={!!busy || !edit.text.trim() || edit.text.length > 3000} onClick={() => saveEdit(false)}>Save as draft</button>
+          <button className="btn btn-dark" disabled={!!busy || !edit.text.trim() || edit.text.length > 3000} onClick={() => saveEdit(true)}>Approve &amp; schedule</button></div></div></div>)}
       {resched && (<div className={modal}><div role="dialog" aria-modal="true" aria-label="Reschedule post" className="card w-full max-w-md p-6">
         <h3 className="text-xl">Reschedule</h3>
         <div className="mt-4 flex flex-wrap items-center gap-3"><input type="datetime-local" aria-label="New date and time" className="field !w-auto" value={resched.local} onChange={(e) => setResched({ ...resched, local: e.target.value })} /><span className="text-sm text-muted">{tz}</span></div>

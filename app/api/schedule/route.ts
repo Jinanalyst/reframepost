@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db";
 import { currentUser, hasAccess } from "@/lib/session";
 import { FORMATS, splitPlain } from "@/lib/ai/rewrite";
 import { isImageFailure, linkedinStatus } from "@/lib/linkedin";
-import { localToUtc, nextFreeSlot, runOne } from "@/lib/publish";
+import { localToUtc, nextFreeSlot, runOne, utcToLocal } from "@/lib/publish";
 import { getTweet } from "@/lib/x";
 import { ImageInputError, MAX_ALT, MAX_IMAGES } from "@/lib/image-check";
 import { deleteImages, prepareImages, saveImages, type PreparedImage } from "@/lib/images";
@@ -61,6 +61,8 @@ const Create = z.object({
   text: Text,
   when: When,
   images: z.array(ImageRef).max(MAX_IMAGES).default([]),
+  // Sent only by the "Approve & schedule" / "Approve & post now" buttons. Nothing is queued without it.
+  approve: z.literal(true),
 });
 
 async function readCreate(req: NextRequest): Promise<{ data: unknown; files: File[] } | null> {
@@ -77,6 +79,7 @@ export async function POST(req: NextRequest) {
   if (!u) return err("Unauthorized", 401);
   const raw = await readCreate(req);
   const b = Create.safeParse(raw?.data);
+  if (raw && !b.success && (raw.data as { approve?: unknown } | null)?.approve !== true) return err("Approve the post to schedule it.", 409, { needsApproval: true });
   if (!raw || !b.success) return err(`Invalid post (max 3,000 characters, ${MAX_IMAGES} images).`);
   const at = await resolveWhen(u, b.data.when);
   if (at instanceof NextResponse) return at;
@@ -96,7 +99,7 @@ export async function POST(req: NextRequest) {
   await db.transaction(async (tx) => {
     await tx.insert(drafts).values({
       id: draftId, userId: u.id, tweetId: b.data.tweetId ?? null, format: b.data.format, hook, body,
-      status: "scheduled", sourceText: b.data.sourceText, finalText: b.data.text,
+      status: "scheduled", approvedAt: new Date(), sourceText: b.data.sourceText, finalText: b.data.text,
     });
     await saveImages(tx, draftId, u.id, images);
     await tx.insert(sp).values({ id, draftId, userId: u.id, scheduledAt: at });
@@ -109,8 +112,18 @@ export async function POST(req: NextRequest) {
   return postErr(r?.result === "retry" ? `${msg} We'll retry automatically.` : msg, { id });
 }
 
-// Edit text, reschedule, or retry a failed post. dropImages: "Post without image" (with retry), deletes the files.
-const Patch = z.object({ id: z.string(), text: Text.optional(), when: When.optional(), retry: z.boolean().optional(), dropImages: z.boolean().optional() });
+// Approve, edit, reschedule, or retry. Rules:
+// - Any change to what would be posted (text, dropping images) sends the post back to draft and clears its approval.
+// - Only `approve: true` (the "Approve & schedule" click) puts a draft back in the queue.
+// - dropImages + retry is the "Post without image" click on a failed post: an explicit OK for the image-less version.
+const EDITABLE = ["draft", "pending", "failed"];
+const Patch = z.object({
+  id: z.string(), text: Text.optional(), when: When.optional(), retry: z.boolean().optional(), dropImages: z.boolean().optional(),
+  approve: z.literal(true).optional(),
+});
+class Gone extends Error {}
+const affected = (r: unknown) => ((r as [{ affectedRows?: number }])[0]?.affectedRows ?? 0);
+
 export async function PATCH(req: NextRequest) {
   const u = await gate();
   if (!u) return err("Unauthorized", 401);
@@ -118,37 +131,61 @@ export async function PATCH(req: NextRequest) {
   if (!b.success) return err("Invalid request.");
   const row = (await db.select().from(sp).where(and(eq(sp.id, b.data.id), eq(sp.userId, u.id))).limit(1))[0];
   if (!row) return err("Not found.", 404);
-  const editable = row.status === "pending" || row.status === "failed";
-  if (!editable) return err(row.status === "processing" ? "This post is being sent right now." : "Already posted.", 409);
+  const busyErr = () => err(row.status === "processing" ? "This post is being sent right now." : "Already posted.", 409);
+  if (!EDITABLE.includes(row.status)) return busyErr();
+  const { text, retry, dropImages } = b.data;
+  const approve = !!b.data.approve || (!!retry && !!dropImages);
+  const mine = and(eq(sp.id, row.id), eq(sp.userId, u.id), inArray(sp.status, EDITABLE));
+  const myDraft = and(eq(drafts.id, row.draftId), eq(drafts.userId, u.id));
+  let status = row.status;
 
-  if (b.data.dropImages) await deleteImages(row.draftId, u.id);
-  if (b.data.text) {
-    const { hook, body } = splitPlain(b.data.text);
-    await db.update(drafts).set({ hook, body, finalText: b.data.text }).where(and(eq(drafts.id, row.draftId), eq(drafts.userId, u.id)));
+  if (text || dropImages) {
+    // Flip the queue row first: it locks the row, so the worker can't claim it halfway through the edit.
+    try {
+      await db.transaction(async (tx) => {
+        if (!affected(await tx.update(sp).set({ status: "draft", nextAttemptAt: null }).where(mine))) throw new Gone();
+        await tx.update(drafts).set({ status: "draft", approvedAt: null, ...(text ? { ...splitPlain(text), finalText: text } : {}) }).where(myDraft);
+      });
+    } catch (e) { if (e instanceof Gone) return busyErr(); throw e; }
+    if (dropImages) await deleteImages(row.draftId, u.id);
+    status = "draft";
   }
-  if (b.data.when || b.data.retry) {
-    const at = b.data.when ? await resolveWhen(u, b.data.when) : null;
-    if (at instanceof NextResponse) return at;
-    if (b.data.retry) {
-      const li = await linkedinStatus(u.id);
-      if (!li.connected || li.expired) return err("Reconnect LinkedIn first.", 409, { reconnect: true });
-    }
-    // Only flip rows that are still pending/failed, so a row the worker just claimed is never touched.
-    await db.update(sp).set({
-      status: "pending", nextAttemptAt: null, lastError: b.data.retry ? null : row.lastError,
-      ...(at ? { scheduledAt: at } : { scheduledAt: new Date() }),
-      ...(row.status === "failed" ? { attempts: 0 } : {}),
-    }).where(and(eq(sp.id, row.id), eq(sp.userId, u.id), inArray(sp.status, ["pending", "failed"])));
-    await db.update(drafts).set({ status: "scheduled" }).where(eq(drafts.id, row.draftId));
-    if (b.data.when?.type === "now" || b.data.retry) {
-      const r = await runOne(row.id);
-      if (r && r.result !== "posted") return postErr(r.row.lastError || "Post failed", { id: row.id });
-    }
+
+  if (!approve && !b.data.when && !retry) return NextResponse.json({ ok: true, status });
+  if (status === "draft" && !approve)
+    return err("This post is a draft. Approve it to schedule it.", 409, { needsApproval: true });
+
+  // Approving without a new time keeps the old one if it's still ahead, else takes the next free slot.
+  const when = b.data.when ?? (approve && !retry
+    ? (row.scheduledAt.getTime() > Date.now() + 60e3 ? { type: "at" as const, local: utcToLocal(row.scheduledAt, u.timezone || "UTC") } : { type: "next" as const })
+    : undefined);
+  const at = when ? await resolveWhen(u, when) : null;
+  if (at instanceof NextResponse) return at;
+  if (retry) {
+    const li = await linkedinStatus(u.id);
+    if (!li.connected || li.expired) return err("Reconnect LinkedIn first.", 409, { reconnect: true });
   }
-  return NextResponse.json({ ok: true });
+  const scheduledAt = at ?? new Date();
+  try {
+    await db.transaction(async (tx) => {
+      await tx.update(drafts).set({ status: "scheduled", ...(approve ? { approvedAt: new Date() } : {}) }).where(myDraft);
+      // Only rows still draft/pending/failed are touched, so a row the worker just claimed is never changed.
+      if (!affected(await tx.update(sp).set({
+        status: "pending", nextAttemptAt: null, scheduledAt, lastError: retry || approve ? null : row.lastError,
+        ...(status !== "pending" ? { attempts: 0 } : {}),
+      }).where(mine))) throw new Gone();
+    });
+  } catch (e) { if (e instanceof Gone) return busyErr(); throw e; }
+
+  if (when?.type === "now" || retry) {
+    const r = await runOne(row.id);
+    if (r && r.result !== "posted") return postErr(r.row.lastError || "Post failed", { id: row.id });
+    if (r) return NextResponse.json({ ok: true, posted: true });
+  }
+  return NextResponse.json({ ok: true, status: "pending", scheduledAt: scheduledAt.toISOString() });
 }
 
-// Cancel: removes it from the queue; the draft stays (status back to approved).
+// Cancel / Remove: takes it out of the queue; the draft row stays, unapproved.
 export async function DELETE(req: NextRequest) {
   const u = await gate();
   if (!u) return err("Unauthorized", 401);
@@ -156,9 +193,9 @@ export async function DELETE(req: NextRequest) {
   if (!id) return err("Missing id");
   const row = (await db.select().from(sp).where(and(eq(sp.id, id), eq(sp.userId, u.id))).limit(1))[0];
   if (!row) return err("Not found.", 404);
-  const res = await db.delete(sp).where(and(eq(sp.id, id), eq(sp.userId, u.id), inArray(sp.status, ["pending", "failed"])));
-  if (!(res[0] as { affectedRows?: number }).affectedRows) return err("This post is being sent or was already posted.", 409);
-  await db.update(drafts).set({ status: "approved" }).where(and(eq(drafts.id, row.draftId), eq(drafts.userId, u.id)));
+  const res = await db.delete(sp).where(and(eq(sp.id, id), eq(sp.userId, u.id), inArray(sp.status, EDITABLE)));
+  if (!affected(res)) return err("This post is being sent or was already posted.", 409);
+  await db.update(drafts).set({ status: "draft", approvedAt: null }).where(and(eq(drafts.id, row.draftId), eq(drafts.userId, u.id)));
   await deleteImages(row.draftId, u.id); // cancelled: its image files go too
   return NextResponse.json({ ok: true });
 }

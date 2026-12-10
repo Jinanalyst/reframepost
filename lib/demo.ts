@@ -6,13 +6,15 @@ import { generate } from "./ai/provider";
 import { splitPlain } from "./ai/rewrite";
 
 /** Homepage demo: a taste of the output, not free use. */
-export const DEMO_LIMIT = 2; // per day, per IP AND per browser cookie
+export const DEMO_LIMIT = 2; // per visitor (browser cookie, for good) AND per IP per day (so clearing cookies doesn't reset it)
 export const DEMO_MAX_INPUT = 500;
 export const DEMO_COOKIE = "rf_demo";
 const DEMO_MODEL = "llama-3.1-8b-instant"; // cheapest Groq model; pinned on purpose
 const DEMO_MAX_TOKENS = 400;
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** Day value for counters that never reset. */
+const EVER = "1970-01-01";
 
 // ---- Counter store: the app's MySQL `usage` table; a JSON file when DATABASE_URL is unset (local dev). ----
 const FILE = path.join(process.cwd(), ".data", "demo-usage.json");
@@ -22,7 +24,7 @@ async function withFile<T>(fn: (data: Record<string, number>) => T): Promise<T> 
     let data: Record<string, number> = {};
     try { data = JSON.parse(await fs.readFile(FILE, "utf8")); } catch {}
     const d = today();
-    for (const k of Object.keys(data)) if (!k.endsWith(`|${d}`)) delete data[k]; // drop old days
+    for (const k of Object.keys(data)) if (!k.endsWith(`|${d}`) && !k.endsWith(`|${EVER}`)) delete data[k]; // drop old days
     const out = fn(data);
     await fs.mkdir(path.dirname(FILE), { recursive: true });
     await fs.writeFile(FILE, JSON.stringify(data));
@@ -32,37 +34,38 @@ async function withFile<T>(fn: (data: Record<string, number>) => T): Promise<T> 
   return run;
 }
 
-export async function getCount(key: string): Promise<number> {
-  if (!hasDb()) return withFile((d) => d[`${key}|${today()}`] ?? 0);
-  const [rows] = (await db.execute(sql`SELECT \`count\` FROM \`usage\` WHERE \`key\` = ${key} AND \`day\` = ${today()} LIMIT 1`)) as unknown as [{ count: number }[]];
+export async function getCount(key: string, day = today()): Promise<number> {
+  if (!hasDb()) return withFile((d) => d[`${key}|${day}`] ?? 0);
+  const [rows] = (await db.execute(sql`SELECT \`count\` FROM \`usage\` WHERE \`key\` = ${key} AND \`day\` = ${day} LIMIT 1`)) as unknown as [{ count: number }[]];
   return Number(rows[0]?.count ?? 0);
 }
 /** Adds `by` (±1) and returns the new count. */
-export async function bump(key: string, by: 1 | -1): Promise<number> {
-  if (!hasDb()) return withFile((d) => { const k = `${key}|${today()}`; d[k] = Math.max(0, (d[k] ?? 0) + by); return d[k]; });
-  if (by > 0) await db.execute(sql`INSERT INTO \`usage\` (\`key\`, \`day\`, \`count\`) VALUES (${key}, ${today()}, 1) ON DUPLICATE KEY UPDATE \`count\` = \`count\` + 1`);
-  else await db.execute(sql`UPDATE \`usage\` SET \`count\` = GREATEST(\`count\` - 1, 0) WHERE \`key\` = ${key} AND \`day\` = ${today()}`);
-  return getCount(key);
+export async function bump(key: string, by: 1 | -1, day = today()): Promise<number> {
+  if (!hasDb()) return withFile((d) => { const k = `${key}|${day}`; d[k] = Math.max(0, (d[k] ?? 0) + by); return d[k]; });
+  if (by > 0) await db.execute(sql`INSERT INTO \`usage\` (\`key\`, \`day\`, \`count\`) VALUES (${key}, ${day}, 1) ON DUPLICATE KEY UPDATE \`count\` = \`count\` + 1`);
+  else await db.execute(sql`UPDATE \`usage\` SET \`count\` = GREATEST(\`count\` - 1, 0) WHERE \`key\` = ${key} AND \`day\` = ${day}`);
+  return getCount(key, day);
 }
 
-const keys = (ip: string, cid: string) => [`demo-ip:${ip}`, `demo-cid:${cid}`];
+/** [key, day]: the IP counter resets daily, the visitor (cookie) counter never does. */
+const keys = (ip: string, cid: string): [string, string][] => [[`demo-ip:${ip}`, today()], [`demo-visitor:${cid}`, EVER]];
 
-/** Free previews left today: the lower of the IP and the cookie counters. */
+/** Free tries left: the lower of the IP and the visitor counters. */
 export async function demoRemaining(ip: string, cid: string | null) {
-  const counts = await Promise.all(keys(ip, cid ?? "-").map((k, i) => (i === 1 && !cid ? 0 : getCount(k))));
+  const counts = await Promise.all(keys(ip, cid ?? "-").map(([k, day], i) => (i === 1 && !cid ? 0 : getCount(k, day))));
   return Math.max(0, DEMO_LIMIT - Math.max(...counts));
 }
 /** Reserves one preview on both counters; false (and nothing reserved) if either is over the limit. */
 export async function demoReserve(ip: string, cid: string) {
   const ks = keys(ip, cid);
   if ((await demoRemaining(ip, cid)) <= 0) return false;
-  const after = await Promise.all(ks.map((k) => bump(k, 1)));
+  const after = await Promise.all(ks.map(([k, day]) => bump(k, 1, day)));
   if (after.some((c) => c > DEMO_LIMIT)) { await demoRelease(ip, cid); return false; } // lost a race
   return true;
 }
 /** Gives the preview back (AI call failed: don't charge the visitor for our error). */
 export async function demoRelease(ip: string, cid: string) {
-  await Promise.all(keys(ip, cid).map((k) => bump(k, -1)));
+  await Promise.all(keys(ip, cid).map(([k, day]) => bump(k, -1, day)));
 }
 
 // ---- Generation + server-side truncation ----

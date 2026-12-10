@@ -132,7 +132,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
       form.append("files", im.file);
       return { source: "upload", file: form.getAll("files").length - 1, alt: im.alt };
     });
-    form.append("payload", JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when, images: refs }));
+    form.append("payload", JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when, images: refs, approve: true }));
     const r = await fetch("/api/schedule", { method: "POST", body: form }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy("");
@@ -343,7 +343,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
 
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" className={`${outline} flex-[1_1_120px]`} disabled={!out || !text.trim()} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-          <button type="button" className={`${outline} flex-[1_1_120px]`} disabled={!!busy || !valid || !canPost} onClick={() => schedule({ type: "now" })}>{busy === "now" ? "Posting…" : "Post now"}</button>
+          <button type="button" className={`${outline} flex-[1_1_120px]`} disabled={!!busy || !valid || !canPost} onClick={() => schedule({ type: "now" })}>{busy === "now" ? "Posting…" : "Approve & post now"}</button>
           <button type="button" aria-expanded={pickTime} disabled={!!busy || !valid || !canPost}
             onClick={() => { if (!pickTime && !local && nextSlotLocal) setLocal(nextSlotLocal); setPickTime((p) => !p); }}
             className="inline-flex min-h-[44px] flex-[2_1_240px] cursor-pointer items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-[#CDD0D5]">
@@ -362,7 +362,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
               value={local} onChange={(e) => setLocal(e.target.value)} />
             <span className="text-sm text-muted">{tz}{local && local === nextSlotLocal ? " · your next free slot" : ""}</span>
             <button type="button" disabled={!!busy || !local} onClick={() => schedule({ type: "at", local })}
-              className="ml-auto inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50">{busy === "at" ? "Scheduling…" : "Schedule"}</button>
+              className="ml-auto inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50">{busy === "at" ? "Scheduling…" : "Approve & schedule"}</button>
           </div>
         )}
         {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/dashboard/queue">View queue</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
