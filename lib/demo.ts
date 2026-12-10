@@ -81,7 +81,8 @@ function parse(raw: string): { hook: string; body: string } | null {
   return { hook, body: body.startsWith(hook) ? body.slice(hook.length).trim() : body };
 }
 
-const sentences = (s: string) => s.match(/[^.!?\n]+(?:[.!?]+|\n+|$)/g)?.map((x) => x) ?? [s];
+// Each piece keeps the spaces/line breaks after it, so joined sentences don't run together ("simple.Find").
+const sentences = (s: string) => s.match(/[^.!?\n]+(?:[.!?]+\s*|\n+|$)/g) ?? [s];
 
 /**
  * Keeps the hook plus whole sentences of the body up to ~40% of the post (at most 2 body sentences).

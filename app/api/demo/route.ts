@@ -1,3 +1,4 @@
+import { aiConfigured } from "@/lib/ai/provider";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
   try {
     // Limit first: over the limit, the AI is never called.
     if (!(await demoReserve(ip, cid))) return withCookie(NextResponse.json({ limit: true }, { status: 429 }), cid);
-    if (!process.env.GROQ_API_KEY) { await demoRelease(ip, cid); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
+    if (!aiConfigured()) { await demoRelease(ip, cid); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {
       const preview = await demoRewrite(tweet);
       return withCookie(NextResponse.json({ ...preview, remaining: await demoRemaining(ip, cid) }), cid);

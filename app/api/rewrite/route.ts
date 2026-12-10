@@ -1,3 +1,4 @@
+import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { rewrite } from "@/lib/ai/rewrite";
@@ -43,7 +44,7 @@ async function handle(req: NextRequest) {
   }
   tweet = stripLinks(tweet); // t.co links are noise to the model and don't belong in the post
   if (tweet.length < 10) return NextResponse.json({ error: "That's only a link. Paste the tweet text itself." }, { status: 400 });
-  if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
+  if (!aiConfigured()) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
 
   if (!(await consume(`user:${user.id}`, LIMITS.user)))
     return NextResponse.json({ error: "You've used all 50 reframes today. Resets at midnight." }, { status: 429 });

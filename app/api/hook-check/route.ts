@@ -1,3 +1,4 @@
+import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { HOOK_MAX_INPUT, checkHook, hookRelease, hookRemaining, hookReserve } from "@/lib/hook";
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     // Limit first: over the limit, the AI is never called.
     if (!(await hookReserve(ip))) return NextResponse.json({ error: LIMIT_MSG, limit: true, remaining: 0 }, { status: 429 });
-    if (!process.env.GROQ_API_KEY) { await hookRelease(ip); return NextResponse.json({ error: "The checker is resting. Try again soon." }, { status: 503 }); }
+    if (!aiConfigured()) { await hookRelease(ip); return NextResponse.json({ error: "The checker is resting. Try again soon." }, { status: 503 }); }
     try {
       const result = await checkHook(tweet);
       return NextResponse.json({ result, remaining: await hookRemaining(ip) });
