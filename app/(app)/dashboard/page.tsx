@@ -50,7 +50,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           syncsLeft: Math.max(0, MANUAL_SYNCS_PER_DAY - syncsUsed),
         } : null}
         top={top.map((t) => ({
-          id: t.id, text: t.text, why: t.why, date: shortDate(t.createdAt, tz),
+          id: t.id, text: t.text, why: t.why, date: shortDate(t.createdAt, tz), photos: t.media ?? [],
           m: { likes: t.likeCount, retweets: t.retweetCount, replies: t.replyCount, quotes: t.quoteCount, bookmarks: t.bookmarkCount, impressions: t.impressionCount },
         }))}
       />

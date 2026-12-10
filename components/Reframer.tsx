@@ -5,7 +5,15 @@ import { useRouter } from "next/navigation";
 import { FORMATS as FORMAT_IDS, FORMAT_LABELS, type Format } from "@/lib/ai/formats";
 type Out = Record<Format, string>;
 type Metrics = { likes: number; retweets: number; replies: number; quotes: number; bookmarks: number; impressions: number };
-export type TopTweet = { id: string; text: string; why: string; date: string; m: Metrics };
+type Photo = { key: string; url: string; alt?: string };
+export type TopTweet = { id: string; text: string; why: string; date: string; m: Metrics; photos: Photo[] };
+/** An image on the post: a photo from the picked tweet (fetched by the server from pbs.twimg.com) or a file the user added. */
+type Img = { id: string; url: string; alt: string } & ({ src: "x"; key: string } | { src: "upload"; file: File });
+type Msg = { t: string; ok?: boolean; reconnect?: boolean; imageFailed?: boolean; id?: string };
+const MAX_IMAGES = 4, MAX_BYTES = 5 * 1024 * 1024;
+let imgSeq = 0;
+const fromPhotos = (photos: Photo[]): Img[] => photos.slice(0, MAX_IMAGES).map((p) => ({ id: `i${++imgSeq}`, src: "x", key: p.key, url: p.url, alt: p.alt ?? "" }));
+const dropUrls = (imgs: Img[]) => imgs.forEach((i) => { if (i.src === "upload") URL.revokeObjectURL(i.url); });
 type XInfo = { username: string; lastSynced: string | null; syncsLeft: number; error: string | null } | null;
 type Source = { text: string; tweetId?: string };
 
@@ -51,7 +59,10 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
   const [text, setText] = useState("");
   const [variation, setVariation] = useState(0);
   const [busy, setBusy] = useState<string>("");
-  const [msg, setMsg] = useState<{ t: string; ok?: boolean; reconnect?: boolean }>({ t: "" });
+  const [msg, setMsg] = useState<Msg>({ t: "" });
+  const [images, setImages] = useState<Img[]>([]); // independent of the format tab: same images for every version
+  const [imgErr, setImgErr] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const [pickTime, setPickTime] = useState(false);
   const [local, setLocal] = useState("");
   const [syncMsg, setSyncMsg] = useState(x?.error ?? "");
@@ -79,21 +90,68 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
+  function replaceImages(next: Img[]) {
+    setImages((prev) => { dropUrls(prev.filter((p) => !next.includes(p))); return next; });
+    setImgErr("");
+  }
   function pickTweet(t: TopTweet, i: number) {
     setPicked({ t, i }); setTweet("");
+    replaceImages(fromPhotos(t.photos ?? [])); // the tweet's photos come along automatically
     gen(0, { text: t.text, tweetId: t.id });
   }
   function pick(k: Format) { setTab(k); setExpanded(false); if (out) setText(out[k]); }
 
+  function addFiles(list: FileList | null) {
+    const files = [...(list ?? [])];
+    if (fileRef.current) fileRef.current.value = "";
+    const room = MAX_IMAGES - images.length;
+    const ok = files.filter((f) => (f.type === "image/jpeg" || f.type === "image/png") && f.size <= MAX_BYTES).slice(0, room);
+    const problems = [
+      files.some((f) => f.type !== "image/jpeg" && f.type !== "image/png") && "Only JPG and PNG images.",
+      files.some((f) => f.size > MAX_BYTES) && "Each image must be 5 MB or less.",
+      files.filter((f) => (f.type === "image/jpeg" || f.type === "image/png") && f.size <= MAX_BYTES).length > room && `Max ${MAX_IMAGES} images per post.`,
+    ].filter(Boolean);
+    setImgErr(problems.join(" "));
+    if (ok.length) setImages((prev) => [...prev, ...ok.map((file): Img => ({ id: `i${++imgSeq}`, src: "upload", file, url: URL.createObjectURL(file), alt: "" }))]);
+  }
+  function removeImage(id: string) {
+    setImages((prev) => { dropUrls(prev.filter((p) => p.id === id)); return prev.filter((p) => p.id !== id); });
+    setImgErr("");
+  }
+  const setAlt = (id: string, alt: string) => setImages((prev) => prev.map((p) => (p.id === id ? { ...p, alt } : p)));
+
+  const fmtAt = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const withImages = (n: number) => (n ? ` with ${n} image${n === 1 ? "" : "s"}` : "");
+
   async function schedule(when: { type: "now" } | { type: "at"; local: string }) {
     setBusy(when.type); setMsg({ t: "" });
-    const r = await fetch("/api/schedule", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when }) });
-    const j = await r.json().catch(() => ({})); setBusy("");
-    if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.reconnect });
-    const at = j.scheduledAt ? new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(j.scheduledAt)) : "";
-    setMsg({ t: j.posted ? "Posted to LinkedIn." : `Scheduled for ${at} (${tz}).`, ok: true });
+    // Uploads go as files; X photos as their media key (the server looks the URL up itself).
+    const form = new FormData();
+    const refs = images.map((im) => {
+      if (im.src === "x") return { source: "x", key: im.key, alt: im.alt };
+      form.append("files", im.file);
+      return { source: "upload", file: form.getAll("files").length - 1, alt: im.alt };
+    });
+    form.append("payload", JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when, images: refs }));
+    const r = await fetch("/api/schedule", { method: "POST", body: form }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy("");
+    if (!r?.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.reconnect, imageFailed: j.imageFailed, id: j.id });
+    setMsg({ t: j.posted ? `Posted to LinkedIn${withImages(j.images)}.` : `Scheduled for ${fmtAt(j.scheduledAt)} (${tz})${withImages(j.images)}.`, ok: true });
     setPickTime(false); setLocal(""); router.refresh();
+  }
+  /** After an image upload failed on Post now: try again with the same draft, or drop its images and post the text. */
+  async function retryPost(dropImages: boolean) {
+    if (!msg.id) return;
+    setBusy(dropImages ? "noimg" : "retry");
+    const r = await fetch("/api/schedule", { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: msg.id, retry: true, dropImages }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy("");
+    if (!r?.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.reconnect, imageFailed: j.imageFailed, id: j.id ?? msg.id });
+    if (dropImages) replaceImages([]);
+    setMsg({ t: dropImages ? "Posted to LinkedIn without images." : "Posted to LinkedIn.", ok: true });
+    router.refresh();
   }
   async function sync() {
     setBusy("sync"); setSyncMsg("");
@@ -184,8 +242,8 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
           <label className="text-sm font-semibold" htmlFor={`${uid}-paste`}>Paste any tweet</label>
           <textarea id={`${uid}-paste`} rows={6} className="mt-2 w-full resize-y rounded-xl border border-line bg-white px-3.5 py-3 text-sm leading-[1.5] outline-none focus:border-brand"
             value={tweet} onChange={(e) => setTweet(e.target.value)} placeholder="Your first 10 customers won't come from ads. They'll come from replies." maxLength={1500} aria-describedby={`${uid}-paste-help`} />
-          <p id={`${uid}-paste-help`} className="mt-1.5 text-xs text-muted">No X account needed. Links are removed before rewriting.</p>
-          <button type="button" disabled={!!busy || tweet.trim().length < 10} onClick={() => { setPicked(null); gen(0, { text: tweet }); }}
+          <p id={`${uid}-paste-help`} className="mt-1.5 text-xs text-muted">No X account needed. Links are removed before rewriting. Images aren&apos;t copied from the tweet: add your own after reframing.</p>
+          <button type="button" disabled={!!busy || tweet.trim().length < 10} onClick={() => { setPicked(null); replaceImages(images.filter((im) => im.src === "upload")); gen(0, { text: tweet }); }}
             className="mt-4 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-ink text-sm font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "gen" && pending && !pending.tweetId ? "Reframing…" : "Reframe it →"}
           </button>
@@ -235,6 +293,34 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
                   </button>
                 </>)}
               </>)}
+              <div className="mt-3">
+                {images.length > 0 && (
+                  <ul aria-label="Images" className="grid grid-cols-2 gap-2">
+                    {images.map((im, i) => (
+                      <li key={im.id} className={images.length === 1 || (images.length === 3 && i === 0) ? "col-span-2" : ""}>
+                        <div className="relative overflow-hidden rounded-lg border border-line bg-[#F6F6F3]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={im.url} alt={im.alt} referrerPolicy="no-referrer"
+                            className={`w-full object-cover ${images.length === 1 ? "max-h-[420px]" : "aspect-[4/3]"}`} />
+                          <button type="button" onClick={() => removeImage(im.id)} aria-label={`Remove image ${i + 1}`} disabled={!!busy}
+                            className="absolute right-1.5 top-1.5 grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-black/65 text-lg leading-none text-white hover:bg-black/80 disabled:cursor-not-allowed">×</button>
+                          {im.src === "x" && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">From your tweet</span>}
+                        </div>
+                        <label className="sr-only" htmlFor={`${uid}-alt-${im.id}`}>Alt text for image {i + 1}</label>
+                        <input id={`${uid}-alt-${im.id}`} type="text" value={im.alt} maxLength={1000} onChange={(e) => setAlt(im.id, e.target.value)}
+                          placeholder="Alt text: describe the image" className="mt-1.5 min-h-[36px] w-full rounded-lg border border-line px-2.5 text-[13px] outline-none focus:border-brand" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <input ref={fileRef} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+                  <button type="button" onClick={() => fileRef.current?.click()} disabled={!!busy || images.length >= MAX_IMAGES}
+                    className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30 disabled:cursor-not-allowed disabled:text-[#A3A7AD]">+ Add image</button>
+                  <span className="text-xs text-muted">{images.length}/{MAX_IMAGES} · JPG or PNG, max 5 MB each</span>
+                </div>
+                {imgErr && <p role="alert" className="mt-1.5 text-xs text-red-700">{imgErr}</p>}
+              </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-muted">
                 <span className={text.length > 3000 ? "text-red-700" : ""}>{text.length.toLocaleString()} / 3,000{hook.length > 210 ? " · hook is long" : ""}</span>
                 <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
@@ -280,6 +366,12 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
           </div>
         )}
         {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/dashboard/queue">View queue</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
+        {msg.imageFailed && msg.id && !msg.reconnect && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={outline} disabled={!!busy} onClick={() => retryPost(false)}>{busy === "retry" ? "Retrying…" : "Retry"}</button>
+            <button type="button" className={outline} disabled={!!busy} onClick={() => retryPost(true)}>{busy === "noimg" ? "Posting…" : "Post without image"}</button>
+          </div>
+        )}
       </section>
     </div>
   );

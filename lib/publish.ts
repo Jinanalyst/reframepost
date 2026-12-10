@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { LinkedInError, postToLinkedIn } from "@/lib/linkedin";
+import { ImageUploadError, LinkedInError, postToLinkedIn } from "@/lib/linkedin";
+import { loadImages } from "@/lib/images";
 import { DEFAULT_SLOTS, nextSlots, zonedToUtc, type Slots } from "@/lib/slots";
 
 const { scheduledPosts: sp, drafts } = schema;
@@ -23,20 +24,25 @@ async function claim(where: ReturnType<typeof sql>, limit: number) {
   return db.select().from(sp).where(eq(sp.claimToken, token));
 }
 
-async function postRow(row: typeof sp.$inferSelect) {
+/**
+ * Posts one claimed row: Post now, Schedule (cron) and Retry all come through here.
+ * `interactive`: a person is waiting (Post now / Retry), so an image failure stops at "failed" and they choose
+ * Retry or Post without image. From the cron, an image failure is retried with backoff like any other error.
+ */
+async function postRow(row: typeof sp.$inferSelect, interactive = false) {
   const d = (await db.select().from(drafts).where(eq(drafts.id, row.draftId)).limit(1))[0];
   const attempts = row.attempts + 1;
   const mine = and(eq(sp.id, row.id), eq(sp.claimToken, row.claimToken!));
   try {
     if (!d) throw new LinkedInError("Draft was deleted.", false, true);
-    const urn = await postToLinkedIn(row.userId, postText(d));
+    const urn = await postToLinkedIn(row.userId, postText(d), await loadImages(d.id));
     const now = new Date();
     await db.update(sp).set({ status: "posted", attempts, postedAt: now, linkedinPostUrn: urn, lastError: null, claimToken: null }).where(mine);
     await db.update(drafts).set({ status: "posted", postedAt: now, linkedinPostUrn: urn }).where(eq(drafts.id, d.id));
     return "posted" as const;
   } catch (e) {
     const msg = (e instanceof Error ? e.message : "Unknown error").slice(0, 490);
-    const fatal = e instanceof LinkedInError && e.fatal;
+    const fatal = (e instanceof LinkedInError && e.fatal) || (interactive && e instanceof ImageUploadError);
     if (fatal || attempts >= MAX_ATTEMPTS) {
       await db.update(sp).set({ status: "failed", attempts, lastError: msg, claimToken: null, nextAttemptAt: null }).where(mine);
       if (d) await db.update(drafts).set({ status: "failed" }).where(eq(drafts.id, d.id));
@@ -65,7 +71,7 @@ export async function runDue(limit = 10) {
 export async function runOne(id: string) {
   const [row] = await claim(sql`id = ${id}`, 1);
   if (!row) return null;
-  const result = await postRow(row);
+  const result = await postRow(row, true);
   return { result, row: (await db.select().from(sp).where(eq(sp.id, id)).limit(1))[0] };
 }
 

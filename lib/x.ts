@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
+import { photosFromX } from "@/lib/image-check";
 
 const { xAccounts, tweets, apiUsage } = schema;
 export const X_SCOPES = "tweet.read users.read offline.access";
@@ -142,7 +143,11 @@ async function countReads(userId: string, n: number) {
     .onDuplicateKeyUpdate({ set: { xTweetsRead: sql`${apiUsage.xTweetsRead} + ${n}` } });
 }
 
-type ApiTweet = { id: string; text: string; created_at: string; note_tweet?: { text: string }; public_metrics?: Record<string, number> };
+type ApiTweet = {
+  id: string; text: string; created_at: string; note_tweet?: { text: string }; public_metrics?: Record<string, number>;
+  attachments?: { media_keys?: string[] };
+};
+type ApiMedia = { media_key: string; type: string; url?: string; alt_text?: string };
 
 /** Fetches the user's own recent posts (no retweets/replies), only newer than the last sync. One page, max 100 (cost cap). */
 export async function syncX(userId: string) {
@@ -150,13 +155,17 @@ export async function syncX(userId: string) {
   if (!acct) throw new XError("X not connected", true);
   try {
     const token = await accessToken(acct);
-    const qs = new URLSearchParams({ max_results: "100", exclude: "retweets,replies", "tweet.fields": "public_metrics,created_at,note_tweet" });
+    const qs = new URLSearchParams({
+      max_results: "100", exclude: "retweets,replies", "tweet.fields": "public_metrics,created_at,note_tweet,attachments",
+      expansions: "attachments.media_keys", "media.fields": "type,url,alt_text",
+    });
     if (acct.newestTweetId) qs.set("since_id", acct.newestTweetId);
     const res = await fetch(`${API}/users/${acct.xUserId}/tweets?${qs}`, { headers: { Authorization: `Bearer ${token}` } });
     const j = await res.json().catch(() => ({}));
     if (res.status === 401) throw new XError("X rejected the token. Reconnect X.", true);
     if (!res.ok) throw new XError(`X API error ${res.status}${j.title ? `: ${j.title}` : ""}`);
     const data: ApiTweet[] = j.data ?? [];
+    const mediaByKey = new Map<string, ApiMedia>(((j.includes?.media ?? []) as ApiMedia[]).map((m) => [m.media_key, m]));
     await countReads(userId, data.length);
 
     const now = new Date();
@@ -166,6 +175,7 @@ export async function syncX(userId: string) {
         text: t.note_tweet?.text || t.text,
         likeCount: m.like_count ?? 0, retweetCount: m.retweet_count ?? 0, replyCount: m.reply_count ?? 0,
         quoteCount: m.quote_count ?? 0, bookmarkCount: m.bookmark_count ?? 0, impressionCount: m.impression_count ?? 0,
+        media: photosFromX(t, mediaByKey), // photos only; video and GIFs are skipped
         fetchedAt: now,
       };
       await db.insert(tweets).values({ id: t.id, userId, createdAt: new Date(t.created_at), ...row }).onDuplicateKeyUpdate({ set: row });

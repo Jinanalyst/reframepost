@@ -1,9 +1,14 @@
 import type { Format } from "../ai/formats"; // relative: drizzle-kit also loads this file
-import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex } from "drizzle-orm/mysql-core";
+import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex, customType } from "drizzle-orm/mysql-core";
 
 // New tables use DATETIME holding UTC (Drizzle writes/reads them as UTC strings), so no
 // session time-zone or MariaDB TIMESTAMP auto-update surprises.
 const utc = (name: string) => datetime(name, { mode: "date" });
+/** Up to 16 MB of raw bytes. */
+const mediumblob = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "mediumblob" });
+
+/** A photo attached to one of the user's X posts (type "photo" only). The URL is always https://pbs.twimg.com/... */
+export type TweetPhoto = { key: string; url: string; alt?: string };
 
 export const users = mysqlTable("users", {
   id: varchar("id", { length: 36 }).primaryKey(),
@@ -62,6 +67,22 @@ export const scheduledPosts = mysqlTable("scheduled_posts", {
   index("scheduled_posts_claim_idx").on(t.claimToken),
 ]);
 
+/**
+ * Image files for a draft, kept in MySQL so they survive redeploys until publish time (they go to LinkedIn only then).
+ * Deleted 7 days after the post goes out, or when the scheduled post is cancelled/removed.
+ */
+export const postImages = mysqlTable("post_images", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  draftId: varchar("draft_id", { length: 36 }).notNull(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  position: int("position").notNull(), // 0-3, order in the post
+  mime: varchar("mime", { length: 20 }).notNull(), // image/jpeg | image/png, sniffed from the bytes
+  altText: varchar("alt_text", { length: 1000 }).notNull().default(""),
+  bytes: int("bytes").notNull(),
+  data: mediumblob("data").notNull(),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("post_images_draft_idx").on(t.draftId, t.position), index("post_images_created_idx").on(t.createdAt)]);
+
 export const linkedinAccounts = mysqlTable("linkedin_accounts", {
   userId: varchar("user_id", { length: 36 }).primaryKey(),
   memberUrn: varchar("person_urn", { length: 128 }).notNull(), // urn:li:person:<sub>
@@ -97,6 +118,7 @@ export const tweets = mysqlTable("tweets", {
   impressionCount: int("impression_count").notNull().default(0),
   score: double("score").notNull().default(0),
   used: boolean("used").notNull().default(false),
+  media: json("media").$type<TweetPhoto[]>(), // photos only; null for tweets synced before image support
   fetchedAt: utc("fetched_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("tweets_user_score_idx").on(t.userId, t.score)]);
 

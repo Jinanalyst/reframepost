@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Item = { id: string; text: string; status: string; day: string; time: string; local: string; retrying: string | null };
-type Recent = { id: string; text: string; status: string; error: string | null; attempts: number; when: string; url: string };
+type Item = { id: string; text: string; status: string; day: string; time: string; local: string; retrying: string | null; images: number };
+type Recent = { id: string; text: string; status: string; error: string | null; attempts: number; when: string; url: string; images: number; imageFailed: boolean };
 type When = { type: "now" } | { type: "next" } | { type: "at"; local: string };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const first = (t: string) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > 110 ? s.slice(0, 110) + "…" : s; };
+const imgLabel = (n: number) => `${n} image${n === 1 ? "" : "s"}`;
 
 export default function QueueList({ items, recent, summary, slots, tz }: { items: Item[]; recent: Recent[]; summary: string; slots: { days: number[]; time: string }; tz: string }) {
   const router = useRouter();
@@ -27,6 +28,7 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
   }
   const cancel = (id: string) => call("DELETE", undefined, `?id=${id}`);
   const retry = (id: string) => call("PATCH", { id, retry: true });
+  const postWithoutImages = (id: string) => call("PATCH", { id, retry: true, dropImages: true });
   async function saveEdit() { if (edit && (await call("PATCH", { id: edit.id, text: edit.text }))) setEdit(null); }
   async function move(when: When) { if (resched && (await call("PATCH", { id: resched.id, when }))) setResched(null); }
   async function saveSlots() {
@@ -49,6 +51,7 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
           <div key={it.id} className="card flex flex-wrap items-start gap-4 p-5 sm:flex-nowrap sm:items-center">
             <div className="w-28 shrink-0"><div className="font-semibold">{it.day}</div><div className="text-muted">{it.time}</div></div>
             <div className="min-w-0 flex-1 basis-48"><p className="break-words text-[15px]">{first(it.text)}</p>
+              {it.images > 0 && <span className="chip mr-2 mt-2 bg-black/5 text-muted">{imgLabel(it.images)}</span>}
               <span className={`chip mt-2 ${it.status === "processing" ? "bg-amber-50 text-amber-800" : idx === 0 ? "bg-blue-50 text-brand" : "bg-black/5 text-muted"}`}>{it.status === "processing" ? "Posting now…" : idx === 0 ? "Next up" : "Scheduled"}</span>
               {it.retrying && <p className="mt-2 text-xs text-amber-800">{it.retrying}</p>}</div>
             {it.status === "pending" && (
@@ -65,7 +68,7 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
       <div className="mt-4 space-y-3">
         {recent.map((r) => r.status === "posted" ? (
           <div key={r.id} className="card flex flex-wrap items-center justify-between gap-2 px-6 py-4 text-sm"><span className="min-w-0 break-words">&quot;{first(r.text)}&quot;</span>
-            <span className="text-muted">Posted {r.when}{r.url && <> · <a className="font-semibold text-brand" href={r.url} target="_blank" rel="noreferrer">View on LinkedIn</a></>}</span></div>
+            <span className="text-muted">Posted {r.when}{r.images > 0 && ` · ${imgLabel(r.images)}`}{r.url && <> · <a className="font-semibold text-brand" href={r.url} target="_blank" rel="noreferrer">View on LinkedIn</a></>}</span></div>
         ) : (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-red-200 bg-red-50/40 px-6 py-4 text-sm text-red-800">
             <div className="min-w-0"><div className="break-words">&quot;{first(r.text)}&quot;</div>
@@ -73,6 +76,7 @@ export default function QueueList({ items, recent, summary, slots, tz }: { items
             <div className="flex shrink-0 gap-2">
               {r.error?.includes("Reconnect LinkedIn") && <a className="btn btn-blue !py-2 !text-xs" href="/api/linkedin/connect">Reconnect LinkedIn</a>}
               <button className="btn !py-2 !text-xs" disabled={!!busy} onClick={() => retry(r.id)}>{busy === `PATCH${r.id}` ? "Retrying…" : "Retry now"}</button>
+              {r.imageFailed && r.images > 0 && <button className="btn !py-2 !text-xs" disabled={!!busy} onClick={() => postWithoutImages(r.id)}>Post without image</button>}
               <button className="btn !py-2 !text-xs" disabled={!!busy} onClick={() => cancel(r.id)}>Remove</button>
             </div>
           </div>))}

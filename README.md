@@ -27,4 +27,5 @@ npm run dev
 ## Status
 Implemented: landing + live demo, signup/checkout redirect, onboarding, dashboard (paste → 5 versions: Story, Insight, List, Contrarian, Short → post now / queue), queue (reorder, edit, delete, slots), billing, cron publisher (3 retries, row locking), Polar webhook (idempotent, refunds), encrypted LinkedIn tokens, per-user query scoping, rate limits (3/day anonymous, 50/day paid).
 Also: X OAuth + daily sync + top-tweet scoring, admin (`ADMIN_EMAILS`, `/admin`).
+Images: up to 4 JPG/PNG per post (5 MB each). Photos from a picked tweet attach automatically; users can add their own. Files are kept in MySQL (`post_images`, migration 0002) until 7 days after posting and uploaded to LinkedIn only at publish time.
 Not yet: email magic-link login, analytics. Terms/Privacy are placeholders. Not yet exercised against live Polar/LinkedIn/Groq credentials.

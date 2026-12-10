@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { runDue } from "@/lib/publish";
 import { autoSyncDue } from "@/lib/x";
+import { cleanupImages } from "@/lib/images";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,7 +23,9 @@ async function handle(req: NextRequest) {
   const publish = await runDue(10);
   // X auto-sync (once a day per user), a few accounts per tick; never blocks publishing.
   const sync = process.env.X_CLIENT_ID ? await autoSyncDue(3).catch((e) => { console.error("auto sync failed", e); return null; }) : null;
-  return NextResponse.json({ publish, sync });
+  // Image files: deleted 7 days after posting (cancelled posts delete theirs right away).
+  const images = await cleanupImages().catch((e) => { console.error("image cleanup failed", e); return null; });
+  return NextResponse.json({ publish, sync, images });
 }
 export const GET = handle;
 export const POST = handle;
