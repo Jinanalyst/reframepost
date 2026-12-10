@@ -41,19 +41,23 @@ function splitPost(text: string) {
 }
 const initials = (name: string | null) => (name ? name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "You");
 
-export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin }: {
-  nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[];
+type SrcTab = "top" | "recent" | "paste";
+type ListTab = Exclude<SrcTab, "paste">;
+const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
+
+export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, linkedin }: {
+  nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
 }) {
   const router = useRouter();
   const uid = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [srcTab, setSrcTab] = useState<"top" | "paste">(x ? "top" : "paste");
+  const [srcTab, setSrcTab] = useState<SrcTab>(x ? "top" : "paste");
   const [showAll, setShowAll] = useState(false);
   const [tweet, setTweet] = useState("");
   const [src, setSrc] = useState<Source>({ text: "" });
   const [pending, setPending] = useState<Source | null>(null); // what's being reframed right now
-  const [picked, setPicked] = useState<{ t: TopTweet; i: number } | null>(null);
+  const [picked, setPicked] = useState<{ t: TopTweet; i: number; from: ListTab } | null>(null);
   const [out, setOut] = useState<Out | null>(null);
   const [tab, setTab] = useState<Format>("story");
   const [text, setText] = useState("");
@@ -70,9 +74,12 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // A reframed tweet is marked used and drops out of `top` on refresh: keep the picked one in its place so it stays "Selected".
-  const list = picked && !top.some((t) => t.id === picked.t.id) ? [...top.slice(0, picked.i), picked.t, ...top.slice(picked.i)] : top;
-  const shown = showAll ? list : list.slice(0, VISIBLE);
+  // A reframed tweet is marked used and drops out of its list on refresh: keep the picked one in its place so it stays "Selected".
+  const listFor = (kind: ListTab) => {
+    const base = kind === "top" ? top : recent;
+    return picked?.from === kind && !base.some((t) => t.id === picked.t.id) ? [...base.slice(0, picked.i), picked.t, ...base.slice(picked.i)] : base;
+  };
+  const switchTab = (to: SrcTab) => { if (to !== srcTab) { setSrcTab(to); setShowAll(false); } };
 
   async function gen(v: number, from?: Source) {
     const source = from ?? src;
@@ -94,8 +101,8 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
     setImages((prev) => { dropUrls(prev.filter((p) => !next.includes(p))); return next; });
     setImgErr("");
   }
-  function pickTweet(t: TopTweet, i: number) {
-    setPicked({ t, i }); setTweet("");
+  function pickTweet(t: TopTweet, i: number, from: ListTab) {
+    setPicked({ t, i, from }); setTweet("");
     replaceImages(fromPhotos(t.photos ?? [])); // the tweet's photos come along automatically
     gen(0, { text: t.text, tweetId: t.id });
   }
@@ -167,9 +174,9 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
   function tabKey(e: React.KeyboardEvent) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    const next = srcTab === "top" ? "paste" : "top";
-    const to = e.key === "Home" ? "top" : e.key === "End" ? "paste" : next;
-    setSrcTab(to); tabRefs.current[to === "top" ? 0 : 1]?.focus();
+    const cur = SRC_TABS.findIndex(([k]) => k === srcTab), last = SRC_TABS.length - 1;
+    const i = e.key === "Home" ? 0 : e.key === "End" ? last : e.key === "ArrowRight" ? (cur === last ? 0 : cur + 1) : (cur === 0 ? last : cur - 1);
+    switchTab(SRC_TABS[i][0]); tabRefs.current[i]?.focus();
   }
 
   const canPost = linkedin.connected && !linkedin.expired;
@@ -184,13 +191,17 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
         <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line px-2">
-          {([["top", "Top tweets"], ["paste", "Paste a tweet"]] as const).map(([k, l], i) => (
+          {SRC_TABS.map(([k, l], i) => (
             <button key={k} ref={(el) => { tabRefs.current[i] = el; }} role="tab" type="button" id={`${uid}-tab-${k}`} aria-controls={`${uid}-panel-${k}`}
-              aria-selected={srcTab === k} tabIndex={srcTab === k ? 0 : -1} onClick={() => setSrcTab(k)} onKeyDown={tabKey} className={tabCls(srcTab === k)}>{l}</button>
+              aria-selected={srcTab === k} tabIndex={srcTab === k ? 0 : -1} onClick={() => switchTab(k)} onKeyDown={tabKey} className={tabCls(srcTab === k)}>{l}</button>
           ))}
         </div>
 
-        <div role="tabpanel" id={`${uid}-panel-top`} aria-labelledby={`${uid}-tab-top`} hidden={srcTab !== "top"} className="p-5">
+        {(["top", "recent"] as const).map((kind) => {
+          const list = listFor(kind);
+          const shown = showAll ? list : list.slice(0, VISIBLE);
+          return (
+        <div key={kind} role="tabpanel" id={`${uid}-panel-${kind}`} aria-labelledby={`${uid}-tab-${kind}`} hidden={srcTab !== kind} className="p-5">
           {!x ? (
             <div className="py-6 text-center">
               <p className="text-sm text-muted">Connect X (read-only) and we&apos;ll rank your recent posts so the best ones are one click away.</p>
@@ -207,20 +218,20 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
             {syncMsg && <p role={syncErr ? "alert" : "status"} className={`mt-2 text-xs ${syncErr ? "text-red-700" : "text-muted"}`}>{syncMsg}{syncMsg.includes("Reconnect X") && <> · <a className="font-semibold underline" href="/api/x/connect">Reconnect X</a></>}</p>}
 
             <ol className="mt-4 space-y-2.5">
-              {!list.length && <li className="rounded-xl bg-black/[.03] p-4 text-sm text-muted">No picks yet. We skip replies, retweets, link-only posts, posts under 80 characters and ones you&apos;ve already reframed.</li>}
+              {!list.length && <li className="rounded-xl bg-black/[.03] p-4 text-sm text-muted">{kind === "top" ? "No picks yet." : "No recent posts yet. Sync to fetch your latest."} We skip replies, retweets, link-only posts, posts under 80 characters and ones you&apos;ve already reframed.</li>}
               {shown.map((t) => {
                 const sel = picked?.t.id === t.id;
                 const loading = busy === "gen" && pending?.tweetId === t.id;
                 return (
                   <li key={t.id} className={`rounded-xl px-4 py-3.5 transition ${sel ? "border-2 border-brand bg-[#F5F9FE] px-[15px] py-[13px]" : "border border-line"}`}>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="truncate rounded-full bg-[#E8F1FB] px-2.5 py-0.5 text-xs font-semibold text-brand">{t.why}</span>
+                      {t.why ? <span className="truncate rounded-full bg-[#E8F1FB] px-2.5 py-0.5 text-xs font-semibold text-brand">{t.why}</span> : <span />}
                       <span className="shrink-0 text-xs text-muted">{t.date}</span>
                     </div>
                     <p className="mt-2 line-clamp-3 whitespace-pre-line break-words text-sm leading-[1.5]">{t.text}</p>
                     <div className="mt-2.5 flex items-center justify-between gap-3">
                       <span className="min-w-0 text-xs text-muted">{metricsLine(t.m)}</span>
-                      <button type="button" aria-pressed={sel} disabled={!!busy && !loading} onClick={() => { if (!sel || !out) pickTweet(t, list.indexOf(t)); }}
+                      <button type="button" aria-pressed={sel} disabled={!!busy && !loading} onClick={() => { if (!sel || !out) pickTweet(t, list.indexOf(t), kind); }}
                         className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${sel ? "bg-brand" : "bg-ink hover:bg-ink/90"}`}>
                         {loading ? "Reframing…" : sel ? "Selected" : "Reframe this →"}
                       </button>
@@ -237,6 +248,8 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, linkedin
             )}
           </>)}
         </div>
+          );
+        })}
 
         <div role="tabpanel" id={`${uid}-panel-paste`} aria-labelledby={`${uid}-tab-paste`} hidden={srcTab !== "paste"} className="p-5">
           <label className="text-sm font-semibold" htmlFor={`${uid}-paste`}>Paste any tweet</label>

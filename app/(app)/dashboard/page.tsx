@@ -6,7 +6,7 @@ import { fmtDay, fmtTime } from "@/lib/slots";
 import { nextFreeSlot, utcToLocal } from "@/lib/publish";
 import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
-import { MANUAL_SYNCS_PER_DAY, topTweets } from "@/lib/x";
+import { MANUAL_SYNCS_PER_DAY, recentTweets, topTweets } from "@/lib/x";
 
 export const metadata = { title: "Reframe — dashboard" };
 const ERRORS: Record<string, string> = { x: "Couldn't connect X. Try again.", x_config: "X isn't configured yet (X_CLIENT_ID missing)." };
@@ -30,14 +30,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     linkedinStatus(u.id),
     nextFreeSlot(u.id, u.slots, tz),
   ]);
-  const top = x ? await topTweets(u.id) : [];
+  const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
   const syncsUsed = x ? await getCount(`xsync:${u.id}`) : 0;
   // Within the coming week the weekday is unambiguous ("Tue 8:30 AM"); further out, add the date.
   const nextSlot = n ? `${n.getTime() - Date.now() < 6 * 864e5 ? weekday(n, tz) : fmtDay(n, tz)} ${fmtTime(n, tz)}` : null;
+  const toCard = (t: Awaited<ReturnType<typeof recentTweets>>[number]) => ({
+    id: t.id, text: t.text, why: t.why, date: shortDate(t.createdAt, tz), photos: t.media ?? [],
+    m: { likes: t.likeCount, retweets: t.retweetCount, replies: t.replyCount, quotes: t.quoteCount, bookmarks: t.bookmarkCount, impressions: t.impressionCount },
+  });
   return (
     <>
       <h1 className="text-[34px] leading-tight">Ready to reframe</h1>
-      <p className="mt-1.5 text-base text-muted">Pick one of your top tweets, or paste any tweet.</p>
+      <p className="mt-1.5 text-base text-muted">Pick one of your top or recent tweets, or paste any tweet.</p>
       {sp.error && ERRORS[sp.error] && <p role="alert" className="mt-4 text-sm text-red-700">{ERRORS[sp.error]}</p>}
       <Reframer
         tz={tz}
@@ -49,10 +53,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           lastSynced: x.lastSyncedAt ? relDay(x.lastSyncedAt, tz) : null,
           syncsLeft: Math.max(0, MANUAL_SYNCS_PER_DAY - syncsUsed),
         } : null}
-        top={top.map((t) => ({
-          id: t.id, text: t.text, why: t.why, date: shortDate(t.createdAt, tz), photos: t.media ?? [],
-          m: { likes: t.likeCount, retweets: t.retweetCount, replies: t.replyCount, quotes: t.quoteCount, bookmarks: t.bookmarkCount, impressions: t.impressionCount },
-        }))}
+        top={top.map(toCard)}
+        recent={recent.map(toCard)}
       />
     </>
   );

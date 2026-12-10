@@ -134,6 +134,18 @@ export async function topTweets(userId: string, limit = 10) {
   return picked.map((t, i) => ({ ...t, why: why[i] }));
 }
 
+/** Newest first, same filters as top tweets (no short, link-only or already-reframed posts) but no engagement bar, so fresh posts show up. */
+export async function recentTweets(userId: string, limit = 10) {
+  const all = await db.select().from(tweets).where(eq(tweets.userId, userId)).orderBy(desc(tweets.createdAt));
+  const b = baseline(all);
+  return all.filter((t) => !t.used && eligible(t.text))
+    .map((t) => ({ ...t, text: stripLinks(t.text) })).filter((t) => t.text).slice(0, limit)
+    .map((t) => {
+      const rel = engagement(t) / Math.max(b.engagement, 1);
+      return { ...t, why: b.engagement >= 5 && rel >= 1.2 ? `${rel.toFixed(1)}× your usual engagement` : "" };
+    });
+}
+
 // ---------- sync ----------
 
 const month = () => new Date().toISOString().slice(0, 7);
