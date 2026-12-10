@@ -17,7 +17,13 @@ const SYSTEM = `You turn a high-performing tweet into five LinkedIn posts, one p
 ]}
 
 Formats:
-- story: first-person narrative, short lines separated by blank lines, ends with one question. Tell only what the tweet says happened. If the tweet is an opinion with no events, narrate how the author came to see it ("I used to think…", "It took me a while to see…") without inventing launches, competitors, customers or timelines.
+- story: first-person narrative, short lines separated by blank lines, ends with one question.
+  - The story may contain ONLY events the tweet states. Never add scenes, actions, results, people, competitors, customers, traffic, timelines (days, weeks, months) or counts the tweet doesn't give.
+  - If the tweet is an opinion with no events, the "story" is the author's change of mind: what they used to believe, what they believe now, and why, in general terms.
+  - If the tweet has events, retell only those, in order, then reflect on them.
+  - Example (shape only; never reuse its wording). Tweet: "Meetings without an agenda are just expensive chats."
+    Bad story (invented): "Last quarter our team held 60 meetings. I tracked them for 4 weeks and cut half."
+    Good story: "I used to accept every meeting invite.\\n\\nNo agenda? I went anyway.\\n\\nNow I see those were just expensive chats.\\n\\nAn agenda is the price of my time.\\n\\nDo you still go to meetings with no agenda?"
 - insight: a bold claim, then exactly 3 bullets starting with "• ", then one takeaway line.
 - list: numbered lessons or takeaways.
   - hook: ONE line with a number and the time span or experience behind it, ending with a colon, e.g. "7 years of building products taught me 5 things:". The count of items is always a fair number to use; use a time span or experience ONLY if the tweet states it, otherwise build the hook from what the tweet does say (e.g. "Shipping fast taught me 4 things:").
@@ -48,6 +54,9 @@ Rules for every format:
 - Write in the same language as the tweet. A Korean tweet gets Korean posts, a Spanish tweet Spanish posts, and so on.
 - Never invent numbers, statistics, studies, quotes, job history, years of experience or company names that are not in the tweet. That includes made-up quantities and timelines ("hundreds of DMs", "every day", "in a week") and made-up events the author did not mention. General reasoning is fine; new facts about the author are not.
 - Hashtags: 0–3, only at the very end of the body (prefer none). No emoji spam. No tweet slang (lol, ngl, thread 🧵). No markdown. Keep the author's voice. Plain text only inside the strings.`;
+
+/** Below the provider's 0.7 default: keeps the posts closer to what the tweet actually says. */
+const REWRITE_TEMPERATURE = 0.5;
 
 const clean = (s: string) => s.replace(/\r\n?/g, "\n").trim();
 
@@ -122,12 +131,30 @@ export function parseVersions(raw: string): Version[] | null {
 
 export const fullText = (v: Pick<Version, "hook" | "body">) => (v.body ? `${v.hook}\n\n${v.body}` : v.hook);
 
+// "one" is left out on purpose: it's a pronoun far more often than a count.
+const NUM_WORDS: Record<string, string> = { two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12", twenty: "20", thirty: "30", fifty: "50", hundred: "100" };
+const VAGUE = /\b(dozens|hundreds|thousands|millions)\b/gi;
+function numbersIn(s: string) {
+  const out = new Set<string>(s.match(/\d+(?:[.,]\d+)?/g) ?? []);
+  for (const w of s.toLowerCase().match(/\b[a-z]+\b/g) ?? []) if (NUM_WORDS[w]) out.add(NUM_WORDS[w]);
+  for (const w of s.match(VAGUE) ?? []) out.add(w.toLowerCase());
+  return out;
+}
+/** Numbers (or "dozens", "hundreds"…) in the post that the tweet never gave: the clearest sign of an invented story. */
+export function inventedNumbers(post: string, tweet: string) {
+  const given = numbersIn(tweet);
+  return [...numbersIn(post)].filter((n) => !given.has(n));
+}
+
 export async function rewrite(tweet: string, voiceSamples: string[] = [], variation = 0): Promise<{ versions: Version[]; outputs: Outputs }> {
   const voice = voiceSamples.length ? `\n\nAuthor's voice samples:\n${voiceSamples.slice(0, 3).join("\n---\n")}` : "";
   const user = `Tweet:\n${tweet}${voice}${variation ? `\n\nGive a noticeably different take (variation ${variation}).` : ""}`;
   for (let attempt = 0; attempt < 2; attempt++) {
-    let versions = parseVersions(await generate(SYSTEM, user).catch((e) => { if (attempt === 1) throw e; return ""; }));
+    let versions = parseVersions(await generate(SYSTEM, user, { temperature: REWRITE_TEMPERATURE }).catch((e) => { if (attempt === 1) throw e; return ""; }));
     if (!versions) continue;
+    // Story is the format most prone to making up events; numbers the tweet never gave are the tell. Ask again once.
+    const story = versions.find((v) => v.format === "story");
+    if (attempt === 0 && story && inventedNumbers(fullText(story), tweet).length) continue;
     // Over LinkedIn's 3,000 characters: ask again once; on the last try, cut at a clean break instead.
     if (versions.some((v) => fullText(v).length > LINKEDIN_MAX)) {
       if (attempt === 0) continue;
