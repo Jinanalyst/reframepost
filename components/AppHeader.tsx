@@ -24,7 +24,7 @@ export default function AppHeader({ queued, x, linkedin, admin = false }: { queu
   const p = usePathname();
   const items: [string, string, number?][] = [
     ["Create", "/dashboard"], ["Queue", "/dashboard/queue", queued], ["Settings", "/dashboard/billing"],
-    ...(admin ? [["Admin", "/admin"] as [string, string]] : []),
+    ...(admin ? [["Autopilot", "/admin/autopilot"] as [string, string], ["Admin", "/admin"] as [string, string]] : []),
   ];
   return (
     <header className="border-b border-line bg-white">

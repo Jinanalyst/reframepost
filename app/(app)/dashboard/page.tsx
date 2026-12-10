@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import Reframer from "@/components/Reframer";
 import { requirePaidUser } from "@/lib/session";
 import { db, schema } from "@/lib/db";
@@ -7,6 +7,7 @@ import { nextFreeSlot, utcToLocal } from "@/lib/publish";
 import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
 import { MANUAL_SYNCS_PER_DAY, recentTweets, topTweets } from "@/lib/x";
+import { canUseAutopilot } from "@/lib/autopilot/core";
 
 export const metadata = { title: "Reframe — dashboard" };
 const ERRORS: Record<string, string> = { x: "Couldn't connect X. Try again.", x_config: "X isn't configured yet (X_CLIENT_ID missing)." };
@@ -21,7 +22,7 @@ function relDay(d: Date, tz: string) {
 const weekday = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
 const shortDate = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string; autopilot?: string }> }) {
   const u = await requirePaidUser();
   const sp = await searchParams;
   const tz = u.timezone || "UTC";
@@ -31,6 +32,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     nextFreeSlot(u.id, u.slots, tz),
   ]);
   const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
+  // "Send to LinkedIn" from X Autopilot (admin only): open that X post in the Paste tab.
+  const fromAutopilot = sp.autopilot && canUseAutopilot(u) ? (await db.select({ text: schema.autopilotPosts.text }).from(schema.autopilotPosts)
+    .where(and(eq(schema.autopilotPosts.id, sp.autopilot), eq(schema.autopilotPosts.userId, u.id))).limit(1))[0]?.text : undefined;
   const syncsUsed = x ? await getCount(`xsync:${u.id}`) : 0;
   // Within the coming week the weekday is unambiguous ("Tue 8:30 AM"); further out, add the date.
   const nextSlot = n ? `${n.getTime() - Date.now() < 6 * 864e5 ? weekday(n, tz) : fmtDay(n, tz)} ${fmtTime(n, tz)}` : null;
@@ -55,6 +59,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         } : null}
         top={top.map(toCard)}
         recent={recent.map(toCard)}
+        initialPaste={fromAutopilot}
       />
     </>
   );

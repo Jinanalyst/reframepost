@@ -22,8 +22,16 @@ npm run dev
    Approval rule: nothing posts without the user's "Approve & schedule" click (`drafts.approved_at`, migration 0003). Editing a post clears it, and the worker re-checks it right before every publish.
 6. Polar: product "Reframe Lifetime" ($49 one-time). Checkout link success URL `https://reframepost.site/onboarding`, return URL `https://reframepost.site/signup`. Webhook `https://reframepost.site/api/webhooks/polar`, format Raw, events `order.paid` + `order.refunded`; put the secret in `POLAR_WEBHOOK_SECRET`.
 7. LinkedIn app (Share on LinkedIn + Sign In with LinkedIn using OpenID Connect): redirect `https://reframepost.site/api/linkedin/callback`.
-8a. X app (OAuth 2.0, Web App, read-only): callback `https://reframepost.site/api/x/callback`.
+8a. X app (OAuth 2.0, Web App): callback `https://reframepost.site/api/x/callback`, app permissions "Read and write" (only admins are ever asked for the write scopes).
 8. Google OAuth client: redirect `https://reframepost.site/api/auth/callback/google`.
+
+## X Autopilot (admin only)
+`/admin/autopilot`: the admin approves a batch of X posts once and the existing cron publishes them on schedule. Everyone else gets a 404.
+- Run `migrations/0004_x_autopilot.sql` once before deploying. Reconnect X from the Autopilot page to grant `tweet.write` + `media`.
+- Posts: import (paste with `---` lines or CSV `text,date,time,image`) or "Write 30 posts" (existing AI chain). Only approved posts publish; any edit sends a post back to draft. Duplicates and near-duplicates are refused.
+- Publishing runs inside `/api/cron/publish` (every minute). Each post is claimed with one conditional UPDATE. Timeout or unclear answer → `needs_check`, never retried. Rate limit → waits for the reset. Expired login or restricted account → pauses everything. A slot missed by more than 2 hours moves to the next free slot.
+- Cost: prices in `lib/autopilot/config.ts`; hard monthly cap `AUTOPILOT_MONTHLY_CAP_USD` (default $5).
+- Test mode: `AUTOPILOT_DRY_RUN` is on unless set to `false`. Tests: `npm test`.
 
 ## Status
 Implemented: landing + live demo, signup/checkout redirect, onboarding, dashboard (paste → 5 versions: Story, Insight, List, Contrarian, Short → approve & post now / approve & schedule), queue (drafts awaiting approval, edit → back to draft, reschedule, delete, slots), billing, cron publisher (3 retries, row locking), Polar webhook (idempotent, refunds), encrypted LinkedIn tokens, per-user query scoping, rate limits (3/day anonymous, 50/day paid).

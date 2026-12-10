@@ -5,6 +5,16 @@ import { photosFromX } from "@/lib/image-check";
 
 const { xAccounts, tweets, apiUsage } = schema;
 export const X_SCOPES = "tweet.read users.read offline.access";
+/**
+ * Admin only (X Autopilot): read scopes plus posting. Per docs.x.com (OAuth 2.0 scopes), "media" is the current name
+ * of the upload scope and "media.write" its deprecated alias; X_MEDIA_SCOPE can switch back if X ever rejects it.
+ */
+export const xWriteScopes = () => `${X_SCOPES} tweet.write ${process.env.X_MEDIA_SCOPE?.trim() || "media"}`;
+/** Does a granted scope string allow creating posts with images? */
+export const canPost = (scopes: string | null | undefined) => {
+  const s = new Set((scopes ?? "").split(/\s+/));
+  return s.has("tweet.write") && (s.has("media") || s.has("media.write"));
+};
 export const X_COST_PER_READ = 0.005; // USD, pay-per-use estimate
 export const MANUAL_SYNCS_PER_DAY = 3;
 const API = "https://api.x.com/2";
@@ -22,11 +32,13 @@ export async function xToken(params: Record<string, string>) {
   const res = await fetch(`${API}/oauth2/token`, { method: "POST", headers, body: new URLSearchParams({ ...params, client_id: id }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j.access_token) throw new XError(`X token error ${res.status}: ${j.error_description || j.error || "unknown"}`, res.status === 400 || res.status === 401);
-  return j as { access_token: string; refresh_token?: string; expires_in?: number };
+  return j as XTokens;
 }
 
-export function tokenRow(t: { access_token: string; refresh_token?: string; expires_in?: number }) {
+type XTokens = { access_token: string; refresh_token?: string; expires_in?: number; scope?: string };
+export function tokenRow(t: XTokens) {
   return {
+    ...(t.scope ? { scopes: t.scope.slice(0, 255) } : {}),
     accessTokenEnc: encrypt(t.access_token),
     ...(t.refresh_token ? { refreshTokenEnc: encrypt(t.refresh_token) } : {}),
     expiresAt: new Date(Date.now() + (t.expires_in ?? 7200) * 1000),
@@ -51,6 +63,14 @@ async function accessToken(acct: Acct): Promise<string> {
     if (e instanceof XError && e.disconnected) throw new XError("X session expired. Reconnect X.", true);
     throw e;
   }
+}
+
+/** A valid token for posting (Autopilot). Throws XError with a user-facing reason when there is none. */
+export async function postingToken(userId: string) {
+  const acct = await getAcct(userId);
+  if (!acct) throw new XError("X isn't connected. Connect X to allow posting.", true);
+  if (!canPost(acct.scopes)) throw new XError("Reconnect X to allow posting.", true);
+  return { token: await accessToken(acct), username: acct.username, xUserId: acct.xUserId };
 }
 
 export async function xMe(token: string) {

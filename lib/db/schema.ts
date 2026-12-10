@@ -105,6 +105,7 @@ export const xAccounts = mysqlTable("x_accounts", {
   expiresAt: utc("expires_at"),
   lastSyncedAt: utc("last_synced_at"),
   newestTweetId: varchar("newest_tweet_id", { length: 32 }),
+  scopes: varchar("scopes", { length: 255 }), // granted OAuth scopes (space-separated); null = connected before this was stored
   lastError: varchar("last_error", { length: 255 }),
   connectedAt: utc("connected_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("x_accounts_sync_idx").on(t.lastSyncedAt)]);
@@ -142,3 +143,86 @@ export const webhookEvents = mysqlTable("webhook_events", {
   id: varchar("id", { length: 128 }).primaryKey(),
   receivedAt: timestamp("received_at").defaultNow().notNull(),
 });
+
+// ---------- X Autopilot (admin only) ----------
+
+/** One brand the admin posts for on X. Times are wall-clock "HH:MM" in `timezone`; post_times holds posts_per_day of them. */
+export const autopilotProjects = mysqlTable("autopilot_projects", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  website: varchar("website", { length: 255 }).notNull().default(""),
+  brief: text("brief").notNull(),
+  audience: text("audience").notNull(),
+  tone: text("tone").notNull(),
+  neverSay: json("never_say").$type<string[]>().notNull(),
+  statusNote: text("status_note").notNull(),
+  timezone: varchar("timezone", { length: 64 }).notNull().default("Asia/Seoul"),
+  postTimes: json("post_times").$type<string[]>().notNull(),
+  postsPerDay: int("posts_per_day").notNull().default(2),
+  active: boolean("active").notNull().default(true),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("autopilot_projects_user_idx").on(t.userId)]);
+
+/**
+ * One X post. States: draft | approved | publishing | posted | failed | needs_check.
+ * Only approved rows (approved_at set) are ever claimed; any edit sends the row back to draft.
+ */
+export const autopilotPosts = mysqlTable("autopilot_posts", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  projectId: varchar("project_id", { length: 36 }).notNull(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  kind: varchar("kind", { length: 12 }).notNull().default("import"), // build|explain|question|product|import
+  text: text("text").notNull(),
+  status: varchar("status", { length: 12 }).notNull().default("draft"),
+  scheduledAt: utc("scheduled_at"),
+  approvedAt: utc("approved_at"),
+  claimToken: varchar("claim_token", { length: 36 }),
+  lockedAt: utc("locked_at"),
+  xPostId: varchar("x_post_id", { length: 40 }),
+  xUrl: varchar("x_url", { length: 255 }),
+  dryRun: boolean("dry_run").notNull().default(false), // "posted" in test mode: nothing went to X
+  costUsd: double("cost_usd").notNull().default(0),
+  error: varchar("error", { length: 500 }),
+  postedAt: utc("posted_at"),
+  likeCount: int("like_count"),
+  replyCount: int("reply_count"),
+  repostCount: int("repost_count"),
+  viewCount: int("view_count"),
+  metricsAt: utc("metrics_at"),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+  index("autopilot_posts_due_idx").on(t.status, t.scheduledAt),
+  index("autopilot_posts_project_idx").on(t.projectId, t.status),
+  index("autopilot_posts_claim_idx").on(t.claimToken),
+]);
+
+/** Optional image for a post (JPG/PNG ≤ 5 MB), uploaded to X only at publish time. */
+export const autopilotImages = mysqlTable("autopilot_images", {
+  postId: varchar("post_id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull().default(""),
+  mime: varchar("mime", { length: 20 }).notNull(),
+  altText: varchar("alt_text", { length: 1000 }).notNull().default(""),
+  bytes: int("bytes").notNull(),
+  data: mediumblob("data").notNull(),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** Per admin: the "Pause everything" switch, why it is paused, rate limit and the spending-cap notice. */
+export const autopilotSettings = mysqlTable("autopilot_settings", {
+  userId: varchar("user_id", { length: 36 }).primaryKey(),
+  paused: boolean("paused").notNull().default(false),
+  pauseReason: varchar("pause_reason", { length: 500 }),
+  rateLimitedUntil: utc("rate_limited_until"),
+  rateLimitReason: varchar("rate_limit_reason", { length: 500 }),
+  notice: varchar("notice", { length: 500 }),
+});
+
+/** Estimated X spend per month (UTC), reserved before each post. Test mode spend is kept apart. */
+export const autopilotSpend = mysqlTable("autopilot_spend", {
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  month: char("month", { length: 7 }).notNull(),
+  usd: double("usd").notNull().default(0),
+  testUsd: double("test_usd").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.userId, t.month] })]);

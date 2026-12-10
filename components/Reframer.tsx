@@ -45,16 +45,18 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, linkedin }: {
+export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste }: {
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
+  /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
+  initialPaste?: string;
 }) {
   const router = useRouter();
   const uid = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [srcTab, setSrcTab] = useState<SrcTab>(x ? "top" : "paste");
+  const [srcTab, setSrcTab] = useState<SrcTab>(x && !initialPaste ? "top" : "paste");
   const [showAll, setShowAll] = useState(false);
-  const [tweet, setTweet] = useState("");
+  const [tweet, setTweet] = useState(initialPaste ?? "");
   const [src, setSrc] = useState<Source>({ text: "" });
   const [pending, setPending] = useState<Source | null>(null); // what's being reframed right now
   const [picked, setPicked] = useState<{ t: TopTweet; i: number; from: ListTab } | null>(null);

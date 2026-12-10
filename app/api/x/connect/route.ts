@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
-import { currentUser, hasAccess } from "@/lib/session";
-import { X_SCOPES, xRedirectUri } from "@/lib/x";
+import { currentUser, hasAccess, isAdmin } from "@/lib/session";
+import { X_SCOPES, xRedirectUri, xWriteScopes } from "@/lib/x";
 
 // X OAuth 2.0 Authorization Code + PKCE (S256).
-export async function GET() {
+// Customers get read-only scopes. Admins also get posting scopes (X Autopilot); everyone else never can.
+export async function GET(req: NextRequest) {
   const site = process.env.NEXT_PUBLIC_SITE_URL!;
   const u = await currentUser();
   if (!u) return NextResponse.redirect(`${site}/signup`);
@@ -16,11 +17,14 @@ export async function GET() {
   const url = new URL("https://x.com/i/oauth2/authorize");
   url.search = new URLSearchParams({
     response_type: "code", client_id: process.env.X_CLIENT_ID, redirect_uri: xRedirectUri(),
-    scope: X_SCOPES, state, code_challenge: challenge, code_challenge_method: "S256",
+    scope: isAdmin(u) ? xWriteScopes() : X_SCOPES, state, code_challenge: challenge, code_challenge_method: "S256",
   }).toString();
   const res = NextResponse.redirect(url);
   const opts = { httpOnly: true, secure: true, sameSite: "lax" as const, maxAge: 600, path: "/api/x" };
   res.cookies.set("x_state", state, opts);
   res.cookies.set("x_verifier", verifier, opts);
+  // Where to land afterwards: only a fixed internal page, never a URL from the request.
+  if (isAdmin(u) && req.nextUrl.searchParams.get("next") === "autopilot") res.cookies.set("x_next", "autopilot", opts);
+  else res.cookies.delete({ name: "x_next", path: "/api/x" });
   return res;
 }

@@ -65,7 +65,7 @@ export default async function Admin() {
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-8">
-      <header className="flex items-center justify-between"><Logo /><Link href="/dashboard" className="text-sm text-muted hover:underline">← Dashboard</Link></header>
+      <header className="flex items-center justify-between"><Logo /><nav className="flex gap-4 text-sm text-muted"><Link href="/admin/autopilot" className="hover:underline">X Autopilot</Link><Link href="/dashboard" className="hover:underline">← Dashboard</Link></nav></header>
       <h1 className="mt-8 text-4xl">Admin</h1>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
