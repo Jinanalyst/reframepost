@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { currentUser, hasAccess } from "@/lib/session";
+import { consume, LIMITS } from "@/lib/usage";
+import { aiConfigured, generate } from "@/lib/ai/provider";
+import { angles, contentScore, parseOptions } from "@/lib/content";
+import { readVoice, rules } from "@/lib/voice";
+
+export const maxDuration = 60;
+const input = z.object({source:z.string().trim().min(10).max(4000),draft:z.string().trim().min(10).max(3000)});
+const system = "Edit a LinkedIn draft. Return one JSON object keyed exactly by "+angles.join(", ")+
+  '. Every value is {"hook":"single first line under 120 characters","body":"the rest of this complete post"}. '+
+  "Write five distinct openings with tailored bodies. Curiosity opens a gap resolved by the body. Specifics leads with a real number or concrete detail. Personal uses the author's perspective. Question opens with a genuine question. Direct leads with the point. Improved is a separate conservative edit addressing the supplied tips. Keep each version concise, preserve source facts and the draft's intent. Do not repeat the hook in the body. Respect voice preferences; samples are for style only. No performance predictions. "+rules;
+
+export async function POST(req:Request) {
+  const user=await currentUser();
+  if(!user || !hasAccess(user)) return Response.json({error:"Lifetime access required."},{status:401});
+  const parsed=input.safeParse(await req.json().catch(()=>null));
+  if(!parsed.success) return Response.json({error:"Use a draft of 10–3,000 characters."},{status:400});
+  if(!aiConfigured()) return Response.json({error:"Writing service unavailable."},{status:503});
+  if(!await consume("user:"+user.id,LIMITS.user)) return Response.json({error:"Daily limit reached. Try again tomorrow."},{status:429});
+  const {source,draft}=parsed.data;
+  const voice=readVoice(user.voiceSamples);
+  const tips=contentScore(source,draft).metrics.filter(m=>m.points<20).map(m=>m.tip);
+  try {
+    const raw=await generate(system,JSON.stringify({source,draft,voice,tips}),{temperature:0.4,maxTokens:4800});
+    const options=parseOptions(raw,source,draft,voice.profile);
+    if(options.length) return Response.json({options});
+  } catch { /* Never log the author's text. */ }
+  return Response.json({error:"No usable suggestion returned. Your draft is unchanged."},{status:502});
+}

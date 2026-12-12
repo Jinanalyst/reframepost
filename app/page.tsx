@@ -3,13 +3,14 @@ import Example from "@/components/Example";
 import "./landing.css";
 import Logo from "@/components/Logo";
 import VoiceGuide from "@/components/VoiceGuide";
+import HookExample from "@/components/HookExample";
 import Demo from "@/components/Demo";
 import SampleWeek from "@/components/SampleWeek";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
 
-const perks = ["Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "50 reframes a day, AI included", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
+const perks = ["Hook Lab, Content Score and full draft improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "50 daily AI requests shared by rewrites and Hook Lab", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 const faqGroups: [string, [string, string][]][] = [
   ["Before you buy", [
     ["Is it a subscription?", "No. You pay once."],
@@ -46,6 +47,7 @@ export default function Home() {
         <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
           <a href="#voice">Voice DNA</a>
           <a href="#try">Free demo</a>
+          <a href="#hook-lab">Hook Lab</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
@@ -71,6 +73,7 @@ export default function Home() {
         </section>
         <VoiceGuide />
         <div className="border-y border-line bg-white"><Demo /></div>
+        <HookExample />
         <SampleWeek />
         <section id="compare" className="mx-auto max-w-5xl px-5">
           <Head title="What does Reframe take off your plate?" />

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Score } from "./HookLab";
 import Review from "./Review";
 import { analyze } from "@/lib/voice";
 
@@ -51,6 +52,8 @@ export default function Demo(){
         <p className="my-4 whitespace-pre-wrap break-words" aria-live="polite">{post.text}</p>
         <button className="btn btn-blue" onClick={copy}>Copy full post</button>
         <Review source={post.source} text={post.text}/>
+        <Score source={post.source} text={post.text}/>
+        <a className="mt-3 inline-block text-sm font-semibold text-brand" href="#hook-lab">Try the Hook Lab example →</a>
       </>}
       <p className="mt-2 text-sm" role="status">{message}</p>
       {used && <div className="mt-4">

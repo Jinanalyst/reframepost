@@ -1,5 +1,6 @@
 "use client";
 import { useId, useRef, useState } from "react";
+import HookLab from "./HookLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
 import Review from "./Review";
 import { removed, readVoice, type SavedVoice } from "@/lib/voice";
@@ -373,6 +374,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
               <Review source={src.text} text={text}/>
+              <HookLab key={tab} source={src.text} text={text} locked={!!busy || editing} apply={value=>{setText(value);setOut({...out,[tab]:value});setExpanded(true);setPickTime(false);setMsg({t:""});}}/>
               {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>
           ) : (
