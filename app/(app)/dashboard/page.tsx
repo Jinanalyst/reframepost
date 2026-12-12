@@ -47,7 +47,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <h1 className="text-[34px] leading-tight">Ready to reframe</h1>
       <p className="mt-1.5 text-base text-muted">Pick one of your top or recent tweets, or paste any tweet.</p>
       {sp.error && ERRORS[sp.error] && <p role="alert" className="mt-4 text-sm text-red-700">{ERRORS[sp.error]}</p>}
-      <Reframer
+      <Reframer savedVoice={u.voiceSamples} accountId={u.id}
         tz={tz}
         nextSlot={nextSlot}
         nextSlotLocal={n ? utcToLocal(n, tz) : null}

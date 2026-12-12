@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 }
 
 async function handle(req: NextRequest) {
-  // Paid users and admins only. Visitors get the limited, truncated preview from /api/demo.
+  // Paid users and admins only. Visitors get the one free post from /api/demo.
   const user = await currentUser();
   if (!user || !hasAccess(user)) return NextResponse.json({ error: "Get lifetime access to use Reframe." }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -49,9 +49,9 @@ async function handle(req: NextRequest) {
   if (!(await consume(`user:${user.id}`, LIMITS.user)))
     return NextResponse.json({ error: "You've used all 50 reframes today. Resets at midnight." }, { status: 429 });
   try {
-    const { outputs, versions } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0);
+    const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0);
     if (tweetId) await markUsed(user.id, tweetId);
-    return NextResponse.json({ outputs, versions, source: tweet });
+    return NextResponse.json({ outputs, versions, fallback, source: tweet });
   } catch (e) {
     console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });

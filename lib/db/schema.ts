@@ -18,7 +18,7 @@ export const users = mysqlTable("users", {
   plan: varchar("plan", { length: 20 }),
   paidAt: timestamp("paid_at"),
   polarOrderId: varchar("polar_order_id", { length: 64 }),
-  voiceSamples: json("voice_samples").$type<string[]>(),
+  voiceSamples: json("voice_samples").$type<import("../voice").SavedVoice>(),
   slots: json("slots").$type<{ days: number[]; time: string }>(),
   timezone: varchar("timezone", { length: 64 }).default("UTC"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

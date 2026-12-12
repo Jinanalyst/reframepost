@@ -6,17 +6,17 @@ const week = [
   {
     day: "Tuesday", title: "A product launch",
     tweet: "Finally shipped CSV exports. Three customers sent me the same spreadsheet.",
-    draft: "Three customers sent me the same spreadsheet. That became our spec for CSV exports.\n\nWhen you’re deciding what to build next, ask customers to show you the file they open right after they close your app.",
+    draft: "Three customers sent me the same spreadsheet.\n\nWe finally shipped CSV exports.",
   },
   {
     day: "Wednesday", title: "A customer insight",
     tweet: "Watched a new user hunt for the invite button for 4 minutes. It was under Settings.",
-    draft: "It took a new user four minutes to find our invite button. I knew exactly where it was, which was part of the problem.\n\nWe’d filed it under Settings. Where would you look if you wanted to bring a teammate into a project?",
+    draft: "It took a new user four minutes to find our invite button. I watched them look for it.\n\nWe’d put it under Settings.",
   },
   {
     day: "Thursday", title: "A lesson learned",
     tweet: "Wrote the docs first this time. Cut two setup steps before writing a line of code.",
-    draft: "I cut two setup steps before I wrote any code.\n\nAll I did was write the getting started guide first. It’s much easier to spot a tedious step when you have to explain it to someone else.",
+    draft: "I cut two setup steps before I wrote any code.\n\nThis time, I wrote the docs first.",
   },
 ];
 

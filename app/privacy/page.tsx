@@ -10,7 +10,7 @@ export default function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Account data:</b> your email address and name, received from Google when you sign in, or the email you give at checkout.</li>
-        <li><b>Content you give us:</b> tweets you paste, optional voice samples, and the LinkedIn posts we generate, you edit, schedule or publish.</li>
+        <li><b>Content you give us:</b> tweets you paste, optional voice samples and saved writing preferences, and the LinkedIn posts we generate, you edit, schedule or publish.</li>
         <li><b>LinkedIn connection:</b> when you connect LinkedIn we receive your LinkedIn member ID and an access token. The token is stored encrypted (AES-256-GCM).</li>
         <li><b>Purchase data:</b> your order reference, date and amount. Payment card details are handled by Polar and never reach us.</li>
         <li><b>Usage data:</b> daily reframe counts, schedule settings, and (for anonymous visitors using the free demo) your IP address, used only for rate limiting.</li>
@@ -27,7 +27,7 @@ export default function Privacy() {
       <h2>Who processes your data</h2>
       <ul>
         <li><b>Hostinger</b> — hosting and database.</li>
-        <li><b>Groq</b> — text you paste is sent to Groq&apos;s API to generate the LinkedIn versions.</li>
+        <li><b>Anthropic, NVIDIA and Groq</b> — the selected provider receives the source text and any saved writing preferences and samples needed to generate drafts. A backup provider may process the same input if generation fails.</li>
         <li><b>Polar</b> — payments (merchant of record).</li>
         <li><b>Google</b> — sign-in.</li>
         <li><b>LinkedIn</b> — publishing your posts.</li>

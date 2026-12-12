@@ -1,5 +1,8 @@
 "use client";
 import { useId, useRef, useState } from "react";
+import VoicePanel, { type Suggestion } from "./VoicePanel";
+import Review from "./Review";
+import { removed, readVoice, type SavedVoice } from "@/lib/voice";
 import { useRouter } from "next/navigation";
 
 import { FORMATS as FORMAT_IDS, FORMAT_LABELS, type Format } from "@/lib/ai/formats";
@@ -45,12 +48,38 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste }: {
+export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste }: {
+  savedVoice: SavedVoice; accountId:string;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
   initialPaste?: string;
 }) {
+  const [fallback,setFallback]=useState<Format[]>([]);
+  const [suggestion,suggest]=useState<Suggestion|null>(null);
+  const seen=useRef(new Set<Format>());
+  const baseline=useRef<Out|null>(null);
+  function finishEdit(){
+    setEditing(!editing);
+    if(!editing || !baseline.current || !text.trim() || seen.current.has(tab)) return;
+    const original=baseline.current[tab];
+    const kinds:Suggestion[]=removed(original,text);
+    if(text.length<original.length*0.7) kinds.push("short");
+    if(!kinds.length) return;
+    seen.current.add(tab);
+    const profile=readVoice(savedVoice).profile;
+    for(const k of kinds){
+      if(k==="short"?profile.length==="short":profile[k]) continue;
+      try {
+        const key="rf-edit:"+accountId+":"+k;
+        if(localStorage.getItem(key)==="1"){
+          localStorage.removeItem(key);
+          suggest(k);break;
+        }
+        localStorage.setItem(key,"1");
+      } catch { /* Storage is optional. */ }
+    }
+  }
   const router = useRouter();
   const uid = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -95,7 +124,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, 
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
-    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); setVariation(v); setText(j.outputs[tab]);
+    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setVariation(v); setText(j.outputs[tab]);
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
@@ -108,7 +137,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, 
     replaceImages(fromPhotos(t.photos ?? [])); // the tweet's photos come along automatically
     gen(0, { text: t.text, tweetId: t.id });
   }
-  function pick(k: Format) { setTab(k); setExpanded(false); if (out) setText(out[k]); }
+  function pick(k: Format) { if(editing) finishEdit(); setTab(k); setExpanded(false); if (out) setText(out[k]); }
 
   function addFiles(list: FileList | null) {
     const files = [...(list ?? [])];
@@ -190,6 +219,7 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, 
 
   return (
     <div className="mt-7 flex flex-wrap items-start gap-6">
+      <VoicePanel saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
         <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line px-2">
@@ -287,14 +317,15 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, 
             </div>
           ) : out ? (
             <article className="p-5">
+              {fallback.includes(tab) && <p className="mb-3 text-sm text-amber-900">This format failed the checks. Showing a draft from another format instead.</p>}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
                 <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}</div></div>
-                <button type="button" onClick={() => setEditing((e) => !e)} aria-pressed={editing}
+                <button type="button" onClick={finishEdit} aria-pressed={editing}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30">{editing ? "Done" : "Edit"}</button>
               </div>
               {editing ? (
-                <textarea aria-label="Edit LinkedIn post" className="mt-4 h-72 w-full rounded-xl border border-line px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-brand" value={text} onChange={(e) => setText(e.target.value)} />
+                <textarea aria-label="Edit LinkedIn post" className="mt-4 h-72 w-full rounded-xl border border-line px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-brand" value={text} onChange={(e) => {setText(e.target.value);setOut({...out,[tab]:e.target.value});}} />
               ) : (<>
                 <p className="mt-4 whitespace-pre-line break-words text-sm font-semibold leading-relaxed">{hook}</p>
                 {body && (<>
@@ -341,6 +372,8 @@ export default function Reframer({ nextSlot, nextSlotLocal, tz, x, top, recent, 
                 <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
+              <Review source={src.text} text={text}/>
+              {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>
           ) : (
             <div className="p-5">

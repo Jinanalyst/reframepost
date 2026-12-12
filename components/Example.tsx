@@ -1,16 +1,17 @@
 "use client";
 import { useState } from "react";
+import Review from "./Review";
 import type { Format } from "@/lib/ai/formats";
 
 type Post = { hook: string; body: string };
 type Out = Record<Format, Post>;
-const SAMPLE = "Shipped 14 features last month. Users asked for 2 of them.\n\nBuilding less is the hardest skill in indie hacking.";
+const SAMPLE = "Launched my SaaS 30 days ago. 3 paying customers. $147 MRR. Still figuring things out.";
 const SAMPLE_OUT: Out = {
-  story: { hook: "Last month I shipped 14 features.\nUsers had asked for 2 of them.", body: "I could list every feature I shipped. I had a harder time explaining why I built the other 12.\n\nShipping is easy to measure. Value isn't.\n\nWhat's one feature you built that nobody asked for?" },
-  insight: { hook: "Shipping is easy to measure.\nValue isn't.", body: "14 features last month. Only 2 were requested by users.\n\nThe hardest skill in indie hacking isn't building more. It's building less, on purpose.\n\nWhat did you cut this month?" },
-  list: { hook: "14 features in one month taught me 3 things:", body: "1. Shipping is not the same as delivering value.\nOnly 2 of the 14 were features users asked for.\n\n2. Busy feels like progress.\nThe other 12 kept me moving, not growing.\n\n3. Building less is the real skill.\nIt's the hardest one in indie hacking.\n\nWhich one would you add?" },
-  contrarian: { hook: "Everyone says shipping more is progress.\nIt isn't.", body: "Last month I shipped 14 features.\nUsers asked for 2 of them.\n\nThe other 12 made me feel productive.\nThey didn't make the product better.\n\nVolume is easy to measure. Value isn't.\n\nSo build less, on purpose. Start from what users ask for.\n\nAgree or disagree?" },
-  short: { hook: "I shipped 14 features last month.\nUsers asked for 2.", body: "Building less is the hardest skill in indie hacking." },
+  story: {hook:"I launched my SaaS 30 days ago.",body:"3 paying customers.\n$147 MRR.\n\nI’m still figuring things out."},
+  insight: {hook:"I’m still figuring things out, even with 3 paying customers.",body:"It’s been 30 days since I launched my SaaS. Monthly recurring revenue is $147."},
+  list: {hook:"My SaaS, 30 days after launch",body:"• 3 paying customers\n• $147 MRR\n\nStill figuring things out."},
+  contrarian: {hook:"I have 3 paying customers and $147 MRR.",body:"30 days after launching my SaaS, I’m still figuring things out."},
+  short: {hook:"30 days since launch.",body:"3 paying customers. $147 MRR. Still figuring it out."},
 };
 const TABS: [Format, string, string][] = [
   ["story", "Story", "For people who like the journey."],
@@ -46,6 +47,7 @@ export default function Example() {
         <div aria-live="polite" className="whitespace-pre-line">
           <p className="mb-3 text-base font-bold leading-snug">{post.hook}</p>
           <p>{post.body}</p>
+          <Review source={SAMPLE} text={post.hook+"\n\n"+post.body}/>
         </div>
       </div>
     </div>

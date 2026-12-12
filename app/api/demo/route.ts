@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     if (!aiConfigured()) { await demoRelease(ip, cid); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {
       const preview = await demoRewrite(tweet);
-      return withCookie(NextResponse.json({ ...preview, remaining: await demoRemaining(ip, cid) }), cid);
+      return withCookie(NextResponse.json({ ...preview, remaining: 0 }), cid);
     } catch (e) {
       console.error("demo generation failed", e);
       await demoRelease(ip, cid);

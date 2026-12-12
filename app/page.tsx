@@ -8,19 +8,19 @@ import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
 
-const perks = ["Unlimited scheduled LinkedIn posts", "50 reframes a day, AI included", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
+const perks = ["Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "50 reframes a day, AI included", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 const faqGroups: [string, [string, string][]][] = [
   ["Before you buy", [
     ["Is it a subscription?", "No. You pay once."],
     ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
-    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for a free preview of the opening. No login needed."],
+    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for one complete free draft you can copy. No login needed."],
   ]],
   ["Setup & safety", [
     ["Will it post without asking me?", "No. You approve every post before it's scheduled."],
     ["Is my LinkedIn account safe?", "Reframe posts through LinkedIn's official API. No auto-DMs, no auto-connects."],
   ]],
   ["Using Reframe", [
-    ["Will it sound like AI?", "It starts from your own words, and you can edit every post before it goes out."],
+    ["Will it sound like AI?", "Voice DNA uses your writing samples. Anti-Slop Guard checks common clichés and figures, but it can miss errors. Compare the wording and review facts before publishing."],
     ["Does it work with threads?", "Yes. Paste the whole thread."],
     ["What if my tweets don't get much engagement?", "You can paste any tweet you want to reuse."],
   ]],
@@ -57,13 +57,13 @@ export default function Home() {
         <section className="hero">
           <div>
             <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders who already post on X</div>
-            <h1>Stay active on <br/><span className="text-brand">LinkedIn</span> without <br/>writing twice.</h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Already shared a launch or a hard-won lesson on X? Reframe finds your best tweets, drafts LinkedIn posts in your voice, and publishes them on your schedule.</p>
+            <h1>Sound like <br/>yourself. <br/>Even on <span className="text-brand">LinkedIn.</span></h1>
+            <p className="max-w-md text-lg leading-relaxed text-muted">Turn your best tweets into LinkedIn posts in your own voice. Check the numbers, spot stock phrases and compare the wording before you approve.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a className="btn btn-blue btn-lg" href="#try">Preview my tweet →</a>
+              <a className="btn btn-blue btn-lg" href="#try">Get my free post →</a>
               <a href="#how" className="text-sm font-semibold hover:underline">Plan a sample week ↓</a>
             </div>
-            <p className="mt-4 text-xs text-muted">Free preview · No login · You approve every post</p>
+            <p className="mt-4 text-xs text-muted">One full draft · No login · You approve every post</p>
           </div>
           <Example />
         </section>
@@ -74,8 +74,8 @@ export default function Home() {
           <div className="mt-6 divide-y divide-line border-y border-line">
             {[
               ["“What should I post?”", "Start with the tweets people already responded to. Reframe ranks them for you."],
-              ["“It doesn’t sound like me.”", "Choose from five drafts, change any line, and keep your own examples and photos."],
-              ["“I’ll forget to post.”", "Approve the week’s posts together. Reframe publishes through LinkedIn’s official API, even when you’re away."],
+              ["“It doesn’t sound like me.”", "Use Voice DNA to set your tone from recent tweets. Reframe can remember repeated edits with your permission."],
+              ["“I’ll forget to post.”", "Approve each post ahead of time. Reframe publishes through LinkedIn’s official API, even when you’re away."],
             ].map(([q,a])=><div key={q} className="grid gap-2 py-5 sm:grid-cols-[2fr_3fr]">
               <h3 className="text-lg">{q}</h3><p className="text-sm leading-relaxed text-muted">{a}</p>
             </div>)}
@@ -108,7 +108,7 @@ export default function Home() {
       </section>
 
 
-        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="#try">Preview my tweet →</a></div>
+        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="#try">Get my free post →</a></div>
       </main>
       <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-6 pt-10 pb-8 text-xs text-muted">
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">

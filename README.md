@@ -34,7 +34,9 @@ npm run dev
 - Test mode: `AUTOPILOT_DRY_RUN` is on unless set to `false`. Tests: `npm test`.
 
 ## Status
-Implemented: landing + live demo, signup/checkout redirect, onboarding, dashboard (paste → 5 versions: Story, Insight, List, Contrarian, Short → approve & post now / approve & schedule), queue (drafts awaiting approval, edit → back to draft, reschedule, delete, slots), billing, cron publisher (3 retries, row locking), Polar webhook (idempotent, refunds), encrypted LinkedIn tokens, per-user query scoping, rate limits (3/day anonymous, 50/day paid).
+Implemented: landing + live demo, signup/checkout redirect, onboarding, dashboard (paste → 5 versions: Story, Insight, List, Contrarian, Short → approve & post now / approve & schedule), queue (drafts awaiting approval, edit → back to draft, reschedule, delete, slots), billing, cron publisher (3 retries, row locking), Polar webhook (idempotent, refunds), encrypted LinkedIn tokens, per-user query scoping, rate limits (one complete demo per browser and one per IP/day, 50/day paid).
 Also: X OAuth + daily sync + top-tweet scoring, admin (`ADMIN_EMAILS`, `/admin`).
 Images: up to 4 JPG/PNG per post (5 MB each). Photos from a picked tweet attach automatically; users can add their own. Files are kept in MySQL (`post_images`, migration 0002) until 7 days after posting and uploaded to LinkedIn only at publish time.
 Not yet: email magic-link login, analytics. Terms/Privacy are placeholders. Not yet exercised against live Polar/LinkedIn/Groq credentials.
+
+Voice DNA stores either legacy sample arrays or {samples,profile} in the existing voice_samples JSON column. The dashboard suggests preferences after two matching edits using local counters. Anti-Slop Guard checks wording patterns and numbers, not factual accuracy.

@@ -1,3 +1,4 @@
+import { guard, rules } from "./voice";
 import { promises as fs } from "fs";
 import path from "path";
 import { sql } from "drizzle-orm";
@@ -5,8 +6,8 @@ import { db, hasDb } from "./db";
 import { generate } from "./ai/provider";
 import { splitPlain } from "./ai/rewrite";
 
-/** Homepage demo: a taste of the output, not free use. */
-export const DEMO_LIMIT = 2; // per visitor (browser cookie, for good) AND per IP per day (so clearing cookies doesn't reset it)
+/** One complete post per free trial. */
+export const DEMO_LIMIT = 1; // per visitor (browser cookie, for good) AND per IP per day (so clearing cookies doesn't reset it)
 export const DEMO_MAX_INPUT = 500;
 export const DEMO_COOKIE = "rf_demo";
 const DEMO_MODEL = "llama-3.1-8b-instant"; // cheapest Groq model; pinned on purpose
@@ -48,7 +49,7 @@ export async function bump(key: string, by: 1 | -1, day = today()): Promise<numb
 }
 
 /** [key, day]: the IP counter resets daily, the visitor (cookie) counter never does. */
-const keys = (ip: string, cid: string): [string, string][] => [[`demo-ip:${ip}`, today()], [`demo-visitor:${cid}`, EVER]];
+const keys = (ip: string, cid: string): [string, string][] => [[`full-demo-ip:${ip}`, today()], [`full-demo-visitor:${cid}`, EVER]];
 
 /** Free tries left: the lower of the IP and the visitor counters. */
 export async function demoRemaining(ip: string, cid: string | null) {
@@ -68,10 +69,7 @@ export async function demoRelease(ip: string, cid: string) {
   await Promise.all(keys(ip, cid).map(([k, day]) => bump(k, -1, day)));
 }
 
-// ---- Generation + server-side truncation ----
-const SYSTEM = `You turn a tweet into ONE LinkedIn post in first-person story format: short lines separated by blank lines, ending with one question. Return ONLY JSON: {"hook": string, "body": string}.
-"hook" is the opening shown above LinkedIn's "…see more" cut: 1–2 short lines, max ~140 characters, "\\n" between lines, a surprising number, tension or bold claim. "body" is the rest and must not repeat the hook.
-Rules: no hashtags, no emoji, no tweet slang. Never invent numbers or facts that are not in the tweet. Keep the author's voice. Plain text only.`;
+const SYSTEM = "Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules;
 
 function parse(raw: string): { hook: string; body: string } | null {
   let o: unknown;
@@ -84,34 +82,15 @@ function parse(raw: string): { hook: string; body: string } | null {
   return { hook, body: body.startsWith(hook) ? body.slice(hook.length).trim() : body };
 }
 
-// Each piece keeps the spaces/line breaks after it, so joined sentences don't run together ("simple.Find").
-const sentences = (s: string) => s.match(/[^.!?\n]+(?:[.!?]+\s*|\n+|$)/g) ?? [s];
-
-/**
- * Keeps the hook plus whole sentences of the body up to ~40% of the post (at most 2 body sentences).
- * Only this leaves the server; the rest is discarded here.
- */
-export function teaser(hook: string, body: string) {
-  const total = hook.length + body.length;
-  const budget = Math.max(hook.length, Math.round(total * 0.4));
-  let shown = "";
-  let n = 0;
-  for (const s of sentences(body)) {
-    if (n >= 2 || hook.length + shown.length + s.length > budget) break;
-    shown += s; if (/[.!?]/.test(s)) n++;
-  }
-  shown = shown.trimEnd();
-  const hidden = body.length - shown.length;
-  // How many blurred placeholder lines to draw: a rough size hint, not the text.
-  return { hook, visible: shown, lockedLines: Math.min(6, Math.max(3, Math.ceil(hidden / 60))) };
-}
-
 export async function demoRewrite(tweet: string) {
   const user = `Tweet:\n${tweet}`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await generate(SYSTEM, user, { model: DEMO_MODEL, maxTokens: DEMO_MAX_TOKENS }).catch((e) => { if (attempt === 1) throw e; return ""; });
     const post = parse(raw);
-    if (post) return teaser(post.hook, post.body);
+    if (post) {
+      const text=[post.hook,post.body].filter(Boolean).join("\n\n");
+      if (text.length<=3000 && guard(tweet,text)) return {text,source:tweet};
+    }
   }
   throw new Error("Model returned no usable post");
 }
