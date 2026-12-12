@@ -2,14 +2,13 @@ import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { rewrite } from "@/lib/ai/rewrite";
-import { consume, LIMITS } from "@/lib/usage";
 import { currentUser, hasAccess } from "@/lib/session";
 import { getTweet, markUsed, stripLinks } from "@/lib/x";
 
 const Body = z.object({
   tweet: z.string().trim().min(10).max(4000).optional(),
   tweetId: z.string().regex(/^\d{1,32}$/).optional(), // one of the user's synced X posts
-  variation: z.number().int().min(0).max(9).optional(),
+  variation: z.number().int().min(0).optional(),
 }).refine((b) => b.tweet || b.tweetId);
 
 export const maxDuration = 60;
@@ -46,8 +45,6 @@ async function handle(req: NextRequest) {
   if (tweet.length < 10) return NextResponse.json({ error: "That's only a link. Paste the tweet text itself." }, { status: 400 });
   if (!aiConfigured()) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
 
-  if (!(await consume(`user:${user.id}`, LIMITS.user)))
-    return NextResponse.json({ error: "You've used all 50 reframes today. Resets at midnight." }, { status: 429 });
   try {
     const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0);
     if (tweetId) await markUsed(user.id, tweetId);

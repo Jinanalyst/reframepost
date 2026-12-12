@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { currentUser, hasAccess } from "@/lib/session";
-import { consume, LIMITS } from "@/lib/usage";
 import { aiConfigured, generate } from "@/lib/ai/provider";
 import { angles, contentScore, parseOptions } from "@/lib/content";
 import { readVoice, rules } from "@/lib/voice";
@@ -17,7 +16,6 @@ export async function POST(req:Request) {
   const parsed=input.safeParse(await req.json().catch(()=>null));
   if(!parsed.success) return Response.json({error:"Use a draft of 10–3,000 characters."},{status:400});
   if(!aiConfigured()) return Response.json({error:"Writing service unavailable."},{status:503});
-  if(!await consume("user:"+user.id,LIMITS.user)) return Response.json({error:"Daily limit reached. Try again tomorrow."},{status:429});
   const {source,draft}=parsed.data;
   const voice=readVoice(user.voiceSamples);
   const tips=contentScore(source,draft).metrics.filter(m=>m.points<20).map(m=>m.tip);

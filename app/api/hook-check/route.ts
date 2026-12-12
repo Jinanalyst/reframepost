@@ -1,3 +1,4 @@
+import { currentUser, hasAccess } from "@/lib/session";
 import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { HOOK_MAX_INPUT, checkHook, hookRelease, hookRemaining, hookReserve } from "@/lib/hook";
@@ -10,6 +11,7 @@ const ipOf = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(","
 
 export async function GET(req: NextRequest) {
   try {
+    if (hasAccess(await currentUser())) return NextResponse.json({unlimited:true, remaining:null}, {headers:{"Cache-Control":"private, no-store"}});
     return NextResponse.json({ remaining: await hookRemaining(ipOf(req)) });
   } catch (e) {
     console.error("hook remaining failed", e);
@@ -25,7 +27,10 @@ export async function POST(req: NextRequest) {
 
   const ip = ipOf(req);
   try {
-    // Limit first: over the limit, the AI is never called.
+    if (hasAccess(await currentUser())) {
+      if (!aiConfigured()) return NextResponse.json({error:"The checker is resting. Try again soon."},{status:503});
+      return NextResponse.json({result:await checkHook(tweet),unlimited:true,remaining:null});
+    }
     if (!(await hookReserve(ip))) return NextResponse.json({ error: LIMIT_MSG, limit: true, remaining: 0 }, { status: 429 });
     if (!aiConfigured()) { await hookRelease(ip); return NextResponse.json({ error: "The checker is resting. Try again soon." }, { status: 503 }); }
     try {

@@ -1,3 +1,4 @@
+import { currentUser, hasAccess } from "@/lib/session";
 import { aiConfigured } from "@/lib/ai/provider";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,6 +20,7 @@ function withCookie(res: NextResponse, cid: string) {
 
 export async function GET(req: NextRequest) {
   try {
+    if (hasAccess(await currentUser())) return NextResponse.json({unlimited:true, remaining:null}, {headers:{"Cache-Control":"private, no-store"}});
     const cid = validCid(req.cookies.get(DEMO_COOKIE)?.value);
     return NextResponse.json({ remaining: await demoRemaining(ipOf(req), cid) });
   } catch (e) {
@@ -36,7 +38,10 @@ export async function POST(req: NextRequest) {
   const ip = ipOf(req);
   const cid = validCid(req.cookies.get(DEMO_COOKIE)?.value) ?? randomUUID();
   try {
-    // Limit first: over the limit, the AI is never called.
+    if (hasAccess(await currentUser())) {
+      if (!aiConfigured()) return NextResponse.json({error:"AI is not configured."},{status:503});
+      return NextResponse.json({...await demoRewrite(tweet),unlimited:true,remaining:null});
+    }
     if (!(await demoReserve(ip, cid))) return withCookie(NextResponse.json({ limit: true }, { status: 429 }), cid);
     if (!aiConfigured()) { await demoRelease(ip, cid); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {

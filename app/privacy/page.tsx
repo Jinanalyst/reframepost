@@ -13,7 +13,7 @@ export default function Privacy() {
         <li><b>Content you give us:</b> tweets you paste, optional voice samples and saved writing preferences, and the LinkedIn posts we generate, you edit, schedule or publish.</li>
         <li><b>LinkedIn connection:</b> when you connect LinkedIn we receive your LinkedIn member ID and an access token. The token is stored encrypted (AES-256-GCM).</li>
         <li><b>Purchase data:</b> your order reference, date and amount. Payment card details are handled by Polar and never reach us.</li>
-        <li><b>Usage data:</b> daily reframe counts, schedule settings, and (for anonymous visitors using the free demo) your IP address, used only for rate limiting.</li>
+        <li><b>Usage data:</b> schedule settings, manual X sync counts and, for free tools, IP and browser usage counts to enforce free limits.</li>
       </ul>
 
       <h2>How we use it</h2>

@@ -8,7 +8,7 @@ import { SUPPORT_EMAIL } from "@/lib/site";
 export const metadata = { title: "Unlock Reframe — $49 lifetime" };
 export const dynamic = "force-dynamic";
 
-const perks = ["Unlimited scheduled LinkedIn posts", "50 reframes a day, AI included", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
+const perks = ["Unlimited scheduled LinkedIn posts", "Unlimited AI rewrites, Hook Lab and post improvements", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 
 export default async function Paywall({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;

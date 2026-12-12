@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import ts from "typescript";
+
+// Execute the actual route handlers with in-memory auth, model and quota doubles.
+const requireModule = createRequire(import.meta.url);
+function route(name:string, mocks:Record<string,unknown>) {
+  const src = readFileSync(new URL("../app/api/"+name+"/route.ts",import.meta.url),"utf8");
+  const js = ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const handlers:Record<string,(request:Request)=>Promise<Response>>={};
+  new Function("exports","require",js)(handlers,(key:string)=>mocks[key]??requireModule(key));
+  return handlers;
+}
+
+test("Lifetime AI tools work beyond 50 requests and never consume anonymous allowances",async()=>{
+  let account:{plan:string}|null={plan:"lifetime"};
+  let attempts=0;
+  const exhausted=async()=>{attempts++;return false;};
+  const mocks={
+    "@/lib/session":{currentUser:async()=>account,hasAccess:(u:typeof account)=>u?.plan==="lifetime"},
+    "@/lib/usage":{consume:exhausted,LIMITS:{user:50}},
+    "@/lib/ai/provider":{aiConfigured:()=>true,generate:async()=>"{}"},
+    "@/lib/ai/rewrite":{rewrite:async()=>({outputs:{story:"Test draft"}})},
+    "@/lib/content":{angles:["Direct"],contentScore:()=>({metrics:[]}),parseOptions:()=>[{angle:"Improved"}]},
+    "@/lib/voice":{readVoice:()=>({}),rules:""},
+    "@/lib/x":{stripLinks:(s:string)=>s},
+    "@/lib/demo":{DEMO_COOKIE:"rf_demo",DEMO_MAX_INPUT:500,demoReserve:exhausted,demoRemaining:async()=>0,demoRewrite:async()=>({text:"Test draft"})},
+    "@/lib/hook":{HOOK_MAX_INPUT:280,hookReserve:exhausted,hookRemaining:async()=>0,checkHook:async()=>({score:80})},
+  };
+  const {NextRequest}=requireModule("next/server");
+  const request=(variation=0)=>new NextRequest("https://example.org/",{method:"POST",body:JSON.stringify({
+    source:"We shipped today.",draft:"We shipped today.",tweet:"We shipped today.",variation
+  })});
+  const paid=["rewrite","hook-lab"].map(name=>route(name,mocks));
+  const publicTools=["demo","hook-check"].map(name=>route(name,mocks));
+  for(const handler of publicTools) assert.equal((await (await handler.GET(request())).json()).unlimited,true);
+  for(let i=0;i<55;i++) for(const handler of [...paid,...publicTools])
+    assert.equal((await handler.POST(request(i))).status,200);
+  assert.equal(attempts,0);
+  for(const guest of [null,{plan:"free"}]){
+    account=guest;
+    for(const handler of paid) assert.equal((await handler.POST(request())).status,401);
+    for(const handler of publicTools) assert.equal((await handler.POST(request())).status,429);
+  }
+  assert.equal(attempts,4);
+});

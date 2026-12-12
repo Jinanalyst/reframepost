@@ -46,7 +46,7 @@ export default function DraftLab() {
       </section>
       <section className="card min-w-0 p-5 sm:p-6" aria-label="Writing tools">
         <h2 className="text-xl">Check and improve</h2>
-        <p className="mt-2 text-sm text-muted">Content Score updates as you type, without using a rewrite. Choose Hook Lab for opening lines or Improve My Post for a full edit.</p>
+        <p className="mt-2 text-sm text-muted">Content Score updates as you type. AI rewrites are unlimited. Choose Hook Lab for opening lines or Improve My Post for a full edit.</p>
         {!valid && <p className="mt-4 text-sm font-semibold text-brand">Enter 10–3,000 characters to enable suggestions.</p>}
         <HookLab key={session} source={source} text={draft} apply={value=>{
           setOriginal(source);setDraft(value);setMessage("Applied to your draft.");

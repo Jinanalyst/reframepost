@@ -11,7 +11,7 @@ export default function Terms() {
       <p>Reframe helps you turn your own tweets into LinkedIn posts and schedule them. Posts are published to LinkedIn through its official API, only when you publish or schedule them. We do not guarantee any reach, engagement or business result.</p>
 
       <h2>Lifetime purchase</h2>
-      <p>Reframe Lifetime is a one-time payment of $49 (processed by Polar) for access for as long as the service operates, including future updates. It is not a subscription and there are no recurring charges. Fair-use limits apply, currently 50 reframes per day; scheduled posts are not limited.</p>
+      <p>Reframe Lifetime is a one-time payment of $49 (processed by Polar) for access for as long as the service operates, including future updates. It is not a subscription and there are no recurring charges. Lifetime members have unlimited AI rewrites, hook checks, Hook Lab edits and scheduled LinkedIn posts. Manual X syncs are limited to three per day.</p>
 
       <h2>Refunds</h2>
       <p>You may request a full refund within 30 days of purchase, no questions asked, by emailing <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. A refunded order ends your access.</p>

@@ -1,10 +1,8 @@
 import { requirePaidUser } from "@/lib/session";
-import { getCount, LIMITS } from "@/lib/usage";
 
 export const metadata = { title: "Billing — Reframe" };
 export default async function Billing() {
   const u = await requirePaidUser();
-  const used = await getCount(`user:${u.id}`);
   const date = (u.paidAt ?? u.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const portal = process.env.NEXT_PUBLIC_POLAR_PORTAL_URL;
   return (
@@ -17,10 +15,9 @@ export default async function Billing() {
         <span className="chip bg-green-50 px-4 py-2 text-green-800">Active forever</span>
       </div>
       <div className="card mt-6 p-8">
-        <h2 className="text-lg">Daily usage</h2>
-        <div className="mt-4 flex items-center gap-6"><div className="h-2.5 flex-1 rounded-full bg-black/10"><div className="h-2.5 rounded-full bg-ink" style={{ width: `${Math.min(100, (used / LIMITS.user) * 100)}%` }} /></div>
-          <span className="text-muted">{used} of {LIMITS.user} reframes used today · resets at midnight</span></div>
-        <p className="mt-4 text-muted">Scheduled posts are unlimited.</p>
+        <h2 className="text-lg">Unlimited AI writing</h2>
+        <p className="mt-2 text-muted">Rewrite, regenerate, check hooks and improve posts as often as you like. No daily AI limit.</p>
+        <p className="mt-2 text-sm text-muted">Scheduled LinkedIn posts are unlimited. Manual X syncs are separate and limited to three per day.</p>
       </div>
       <h2 className="mt-8 text-lg">Receipt</h2>
       <div className="card mt-3 flex items-center justify-between px-6 py-5"><div><b>Reframe Lifetime</b><div className="text-muted">{date} · $49.00 · paid via Polar</div></div>

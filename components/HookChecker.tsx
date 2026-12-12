@@ -65,6 +65,7 @@ export default function HookChecker() {
   const [tweet, setTweet] = useState(SAMPLE);
   const [checked, setChecked] = useState(""); // the draft the current result belongs to
   const [result, setResult] = useState<HookResult | null>(null);
+  const [unlimited,setUnlimited]=useState(false);
   const [left, setLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -73,19 +74,19 @@ export default function HookChecker() {
     // Tweet handed over from the homepage demo (?tweet=…).
     const t = new URLSearchParams(window.location.search).get("tweet");
     if (t?.trim()) setTweet(t);
-    fetch("/api/hook-check").then((r) => r.json()).then((j) => { if (typeof j.remaining === "number") setLeft(j.remaining); }).catch(() => {});
+    fetch("/api/hook-check",{cache:"no-store"}).then((r) => r.json()).then((j) => { if (j.unlimited) setUnlimited(true); else if (typeof j.remaining === "number") setLeft(j.remaining); }).catch(() => {});
   }, []);
 
   const len = tweet.length;
   const over = len > MAX;
-  const limited = left === 0;
+  const limited = !unlimited && left === 0;
 
   async function run() {
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/hook-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tweet }) });
       const j = await r.json().catch(() => ({}));
-      if (typeof j.remaining === "number") setLeft(j.remaining);
+      if (j.unlimited) setUnlimited(true); else if (typeof j.remaining === "number") setLeft(j.remaining);
       if (r.status === 429) { setLeft(0); throw new Error(j.error || LIMIT_MSG); }
       if (!r.ok || !j.result) throw new Error(j.error || "Couldn't score that one. Give it another try.");
       setResult(j.result); setChecked(tweet);
@@ -109,7 +110,7 @@ export default function HookChecker() {
         <textarea id="hook-draft" className="h-32 w-full resize-y rounded-2xl border border-line bg-black/[.025] p-4 text-[15px] leading-relaxed outline-none focus:border-brand"
           value={tweet} maxLength={over ? undefined : MAX} onChange={(e) => setTweet(e.target.value)} placeholder="Paste your tweet draft…" />
         <p className="mt-2 flex justify-between gap-3 text-xs text-muted">
-          <span aria-live="polite">{left === null ? `${LIMIT} free checks a day` : `${left} of ${LIMIT} free checks left today`}</span>
+          <span aria-live="polite">{unlimited ? "Unlimited hook checks" : left === null ? `${LIMIT} free checks a day` : `${left} of ${LIMIT} free checks left today`}</span>
           <span className={over ? "font-semibold text-red-700" : ""}>{len}/{MAX}</span>
         </p>
         <button className="btn btn-dark btn-lg mt-4 w-full" onClick={run} disabled={busy || limited || over || !tweet.trim()} aria-busy={busy}>

@@ -10,9 +10,10 @@ import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
 
-const perks = ["Hook Lab, Content Score and full draft improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "50 daily AI requests shared by rewrites and Hook Lab", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
+const perks = ["Unlimited AI rewrites, Hook Lab and post improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 const faqGroups: [string, [string, string][]][] = [
   ["Before you buy", [
+    ["Is there a daily AI limit?", "Lifetime members can generate drafts, regenerate, run Hook Lab and check hooks without a daily cap. Manual X syncs are separate and limited to three per day."],
     ["Is it a subscription?", "No. You pay once."],
     ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
     ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for one complete free draft you can copy. No login needed."],

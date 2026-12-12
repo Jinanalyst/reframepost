@@ -67,7 +67,7 @@ export default function HookLab({source,text,apply,locked=false,examples}:{sourc
     <p role="status" className="mt-2 text-xs leading-relaxed text-muted">
       {busy?"Writing and checking alternatives…":examples?"Prewritten examples. Try a different opening or preview the full edit.":options?
         improved ? "Review the full post before applying. Missing options were unavailable or filtered out." : "No separate full edit passed the checks. Improve My Post previews the highest-scoring available draft.":
-        "Either button uses 1 of 50 daily rewrites for up to five openings and one full edit. Previewing the same batch is free."}
+        "Unlimited AI rewrites included. Get up to five openings and one full edit per request."}
     </p>
     {error && <p role="alert" className="mt-2 text-red-800">{error}</p>}
     {options && <div className="mt-3 space-y-2">
