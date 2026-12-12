@@ -3,7 +3,7 @@ import Example from "@/components/Example";
 import "./landing.css";
 import Logo from "@/components/Logo";
 import Demo from "@/components/Demo";
-import ProcessClip from "@/components/ProcessClip";
+import SampleWeek from "@/components/SampleWeek";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
@@ -50,41 +50,36 @@ export default function Home() {
         </nav>
         <div className="flex items-center gap-3 text-sm sm:gap-6">
           <Link href="/signup?login=1">Log in</Link>
-          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Get Reframe</Link>
+          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Get Reframe <span className="hidden sm:inline">· $49</span></Link>
         </div>
       </header>
       <main>
         <section className="hero">
           <div>
-            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For builders on X</div>
-            <h1>Your next <br/><span className="text-brand">LinkedIn post</span> <br/>is already on X.</h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Reframe finds your best tweets and turns each one into five LinkedIn drafts. Pick your favorite, edit it, and approve it for publishing.</p>
+            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders who already post on X</div>
+            <h1>Stay active on <br/><span className="text-brand">LinkedIn</span> without <br/>writing twice.</h1>
+            <p className="max-w-md text-lg leading-relaxed text-muted">Already shared a launch or a hard-won lesson on X? Reframe finds your best tweets, drafts LinkedIn posts in your voice, and publishes them on your schedule.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a className="btn btn-blue btn-lg" href="#try">Try my tweet free →</a>
-              <a href="#pricing" className="text-sm font-semibold hover:underline">$49 lifetime</a>
+              <a className="btn btn-blue btn-lg" href="#try">Preview my tweet →</a>
+              <a href="#how" className="text-sm font-semibold hover:underline">Plan a sample week ↓</a>
             </div>
-            <p className="mt-4 text-xs text-muted">No login for previews. Nothing posts without your approval.</p>
+            <p className="mt-4 text-xs text-muted">Free preview · No login · You approve every post</p>
           </div>
           <Example />
         </section>
         <div className="border-y border-line bg-white"><Demo /></div>
-        <section id="how" className="workflow">
-          <div>
-            <Head eyebrow="How it works" title="From your X feed to your LinkedIn queue" />
+        <SampleWeek />
+        <section id="compare" className="mx-auto max-w-5xl px-5">
+          <Head title="What does Reframe take off your plate?" />
+          <div className="mt-6 divide-y divide-line border-y border-line">
             {[
-              ["Pick a tweet", "Connect X to see your top posts from the last seven days, or paste a tweet yourself."],
-              ["Choose a draft", "Compare five takes on the same idea. Edit the wording and add photos."],
-              ["Approve and schedule", "Connect LinkedIn, choose a time, and approve the post. Reframe publishes it through LinkedIn’s official API."],
-            ].map(([title,copy],i)=><div key={title} className="mt-6 flex gap-4">
-              <span className="font-display font-bold text-brand">0{i+1}</span>
-              <div><h3 className="text-lg">{title}</h3><p className="mt-1 text-sm leading-relaxed text-muted">{copy}</p></div>
+              ["“What should I post?”", "Start with the tweets people already responded to. Reframe ranks them for you."],
+              ["“It doesn’t sound like me.”", "Choose from five drafts, change any line, and keep your own examples and photos."],
+              ["“I’ll forget to post.”", "Approve the week’s posts together. Reframe publishes through LinkedIn’s official API, even when you’re away."],
+            ].map(([q,a])=><div key={q} className="grid gap-2 py-5 sm:grid-cols-[2fr_3fr]">
+              <h3 className="text-lg">{q}</h3><p className="text-sm leading-relaxed text-muted">{a}</p>
             </div>)}
           </div>
-          <div className="min-w-0"><ProcessClip /></div>
-        </section>
-        <section id="compare" className="mx-auto max-w-3xl px-6">
-          <Head title="What happens after the rewrite?" />
-          <p className="mt-4 leading-relaxed text-muted">ChatGPT can help you rewrite a tweet. With Reframe, you can also find the original in your ranked X posts, review drafts side by side, and send the one you approve straight to your LinkedIn queue.</p>
         </section>
         <section id="pricing" className="mx-auto mt-20 max-w-3xl px-5">
           <div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
@@ -113,7 +108,7 @@ export default function Home() {
       </section>
 
 
-        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="#try">Try my tweet free →</a></div>
+        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="#try">Preview my tweet →</a></div>
       </main>
       <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-6 pt-10 pb-8 text-xs text-muted">
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
@@ -129,9 +124,9 @@ export default function Home() {
             <Link href="/signup?login=1" className="block">Log in</Link>
           </div>
           <div className="space-y-2">
-            <div className="font-semibold text-ink">Free tools &amp; compare</div>
+            <div className="font-semibold text-ink">Resources</div>
             <Link href="/hook-checker" className="block">Hook Checker</Link>
-            <a href="#compare" className="block">Reframe vs ChatGPT</a>
+            <a href="#compare" className="block">What Reframe handles</a>
           </div>
           <div className="space-y-2">
             <div className="font-semibold text-ink">Company</div>

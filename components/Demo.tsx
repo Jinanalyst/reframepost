@@ -77,8 +77,8 @@ export default function Demo() {
 
   return (
     <section id="try" className="mx-auto max-w-3xl scroll-mt-6 px-5 py-16">
-      <h2 className="text-center text-4xl">Try your own tweet</h2>
-      <p className="mt-3 text-center text-sm text-muted">Preview the opening of a Story draft for free. Lifetime access unlocks the full post in all five formats.</p>
+      <h2 className="text-center text-4xl">How would your tweet read on LinkedIn?</h2>
+      <p className="mt-3 text-center text-sm text-muted">Paste a product update, a customer question, or a lesson you shared on X. See the opening of your Story draft for free. All five full drafts are included with lifetime access.</p>
       <div className="card mt-7 p-5 sm:p-7">
         <label htmlFor="tweet" className="font-semibold">Your tweet</label>
         <textarea id="tweet" className="field mt-3 h-36 resize-y" disabled={busy} value={tweet}
