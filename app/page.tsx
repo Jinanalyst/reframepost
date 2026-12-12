@@ -2,6 +2,7 @@ import Link from "next/link";
 import Example from "@/components/Example";
 import "./landing.css";
 import Logo from "@/components/Logo";
+import VoiceGuide from "@/components/VoiceGuide";
 import Demo from "@/components/Demo";
 import SampleWeek from "@/components/SampleWeek";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
@@ -43,6 +44,7 @@ export default function Home() {
       <header className="mast">
         <Logo />
         <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
+          <a href="#voice">Voice DNA</a>
           <a href="#try">Free demo</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
@@ -61,12 +63,13 @@ export default function Home() {
             <p className="max-w-md text-lg leading-relaxed text-muted">Turn your best tweets into LinkedIn posts in your own voice. Check the numbers, spot stock phrases and compare the wording before you approve.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <a className="btn btn-blue btn-lg" href="#try">Get my free post →</a>
-              <a href="#how" className="text-sm font-semibold hover:underline">Plan a sample week ↓</a>
+              <a href="#voice" className="text-sm font-semibold hover:underline">See how it works ↓</a>
             </div>
             <p className="mt-4 text-xs text-muted">One full draft · No login · You approve every post</p>
           </div>
           <Example />
         </section>
+        <VoiceGuide />
         <div className="border-y border-line bg-white"><Demo /></div>
         <SampleWeek />
         <section id="compare" className="mx-auto max-w-5xl px-5">
@@ -118,7 +121,7 @@ export default function Home() {
           </div>
           <div className="space-y-2">
             <div className="font-semibold text-ink">Product</div>
-            <a href="#features" className="block">Features</a>
+            <a href="#voice" className="block">Voice DNA guide</a>
             <a href="#how" className="block">How it works</a>
             <a href="#pricing" className="block">Pricing</a>
             <Link href="/signup?login=1" className="block">Log in</Link>
