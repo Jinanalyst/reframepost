@@ -298,6 +298,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
 
       {/* ---------- LinkedIn versions ---------- */}
       <section id="result" aria-label="LinkedIn versions" className="min-w-0 flex-[999_1_480px] scroll-mt-6 rounded-2xl border border-line bg-white p-5">
+        {out && busy!=="gen" && <a href="#draft-tools" className="mb-4 block text-sm font-semibold text-brand hover:underline">Content Score · Hook Lab · Improve My Post ↓</a>}
         <div role="group" aria-label="Format" className="flex flex-wrap gap-2">
           {FORMATS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}
@@ -374,7 +375,10 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
               <Review source={src.text} text={text}/>
-              <HookLab key={tab} source={src.text} text={text} locked={!!busy || editing} apply={value=>{setText(value);setOut({...out,[tab]:value});setExpanded(true);setPickTime(false);setMsg({t:""});}}/>
+              <div id="draft-tools" className="scroll-mt-5">
+                {editing && <p className="mt-3 text-sm text-muted">Select Done to enable suggestions.</p>}
+                <HookLab key={tab} source={src.text} text={text} locked={!!busy || editing} apply={value=>{setText(value);setOut({...out,[tab]:value});setExpanded(true);setPickTime(false);setMsg({t:""});}}/>
+              </div>
               {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>
           ) : (

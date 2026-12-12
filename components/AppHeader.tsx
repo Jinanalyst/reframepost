@@ -23,7 +23,7 @@ function Dot({ c }: { c: Conn }) {
 export default function AppHeader({ queued, x, linkedin, admin = false }: { queued: number; x: boolean; linkedin: boolean; admin?: boolean }) {
   const p = usePathname();
   const items: [string, string, number?][] = [
-    ["Create", "/dashboard"], ["Queue", "/dashboard/queue", queued], ["Settings", "/dashboard/billing"],
+    ["Create", "/dashboard"], ["Hook Lab", "/dashboard/hook-lab"], ["Queue", "/dashboard/queue", queued], ["Settings", "/dashboard/billing"],
     ...(admin ? [["Autopilot", "/admin/autopilot"] as [string, string], ["Admin", "/admin"] as [string, string]] : []),
   ];
   return (
@@ -33,7 +33,7 @@ export default function AppHeader({ queued, x, linkedin, admin = false }: { queu
         <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
           {items.map(([l, h, n]) => (
             <Link key={h} href={h} aria-current={p === h ? "page" : undefined}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 text-[15px] font-medium text-[#3F444C] hover:bg-[#F0F0EC] aria-[current=page]:bg-[#F0F0EC] aria-[current=page]:font-semibold aria-[current=page]:text-ink">
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-2 sm:px-3.5 text-[15px] font-medium text-[#3F444C] hover:bg-[#F0F0EC] aria-[current=page]:bg-[#F0F0EC] aria-[current=page]:font-semibold aria-[current=page]:text-ink">
               {l}
               {n ? <span className="rounded-full bg-[#E8F1FB] px-1.5 py-px text-xs font-semibold text-brand" aria-label={`${n} scheduled`}>{n}</span> : null}
             </Link>

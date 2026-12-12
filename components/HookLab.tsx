@@ -55,7 +55,7 @@ export default function HookLab({source,text,apply,locked=false,examples}:{sourc
   }
 
   return <div className="mt-5 min-w-0 text-sm">
-    <Score source={source} text={text}/>
+    {text.trim() ? <Score source={source} text={text}/> : <div className="mt-4 rounded-xl border border-line p-4 font-semibold">Content Score · — / 100</div>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="btn btn-blue" disabled={disabled || (!!options && !hooks.length)} onClick={()=>generate(false)}>Hook Lab</button>
       <button type="button" className="btn" disabled={disabled || (!!options && !improved)} onClick={()=>generate(true)}>Improve My Post</button>

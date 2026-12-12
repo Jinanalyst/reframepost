@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import Reframer from "@/components/Reframer";
 import { requirePaidUser } from "@/lib/session";
@@ -44,8 +45,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   });
   return (
     <>
-      <h1 className="text-[34px] leading-tight">Ready to reframe</h1>
-      <p className="mt-1.5 text-base text-muted">Pick one of your top or recent tweets, or paste any tweet.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[34px] leading-tight">Ready to reframe</h1>
+          <p className="mt-1.5 text-base text-muted">Pick one of your top or recent tweets, or paste any tweet.</p>
+        </div>
+        <Link href="/dashboard/hook-lab" className="btn btn-blue">Open Hook Lab →</Link>
+      </div>
       {sp.error && ERRORS[sp.error] && <p role="alert" className="mt-4 text-sm text-red-700">{ERRORS[sp.error]}</p>}
       <Reframer savedVoice={u.voiceSamples} accountId={u.id}
         tz={tz}
