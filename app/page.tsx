@@ -16,7 +16,7 @@ const faqGroups: [string, [string, string][]][] = [
     ["Is there a daily AI limit?", "Lifetime members can generate drafts, regenerate, run Hook Lab and check hooks without a daily cap. Manual X syncs are separate and limited to three per day."],
     ["Is it a subscription?", "No. You pay once."],
     ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
-    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for one complete free draft you can copy. No login needed."],
+    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for up to five full drafts a day for free. No login needed."],
   ]],
   ["Setup & safety", [
     ["Will it post without asking me?", "No. You approve every post before it's scheduled."],
@@ -68,7 +68,7 @@ export default function Home() {
               <a className="btn btn-blue btn-lg" href="#try">Get my free post →</a>
               <a href="#voice" className="text-sm font-semibold hover:underline">See how it works ↓</a>
             </div>
-            <p className="mt-4 text-xs text-muted">One full draft · No login · You approve every post</p>
+            <p className="mt-4 text-xs text-muted">5 free drafts a day · No login · You approve every post</p>
           </div>
           <Example />
         </section>

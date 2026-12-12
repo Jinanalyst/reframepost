@@ -6,16 +6,13 @@ import { db, hasDb } from "./db";
 import { generate } from "./ai/provider";
 import { splitPlain } from "./ai/rewrite";
 
-/** One complete post per free trial. */
-export const DEMO_LIMIT = 1; // per visitor (browser cookie, for good) AND per IP per day (so clearing cookies doesn't reset it)
+export const DEMO_LIMIT = 5;
 export const DEMO_MAX_INPUT = 500;
 export const DEMO_COOKIE = "rf_demo";
 const DEMO_MODEL = "llama-3.1-8b-instant"; // cheapest Groq model; pinned on purpose
 const DEMO_MAX_TOKENS = 400;
 
 const today = () => new Date().toISOString().slice(0, 10);
-/** Day value for counters that never reset. */
-const EVER = "1970-01-01";
 
 // ---- Counter store: the app's MySQL `usage` table; a JSON file when DATABASE_URL is unset (local dev). ----
 const FILE = path.join(process.cwd(), ".data", "demo-usage.json");
@@ -25,7 +22,7 @@ async function withFile<T>(fn: (data: Record<string, number>) => T): Promise<T> 
     let data: Record<string, number> = {};
     try { data = JSON.parse(await fs.readFile(FILE, "utf8")); } catch {}
     const d = today();
-    for (const k of Object.keys(data)) if (!k.endsWith(`|${d}`) && !k.endsWith(`|${EVER}`)) delete data[k]; // drop old days
+    for (const k of Object.keys(data)) if (k.slice(-10) < d) delete data[k]; // drop old days
     const out = fn(data);
     await fs.mkdir(path.dirname(FILE), { recursive: true });
     await fs.writeFile(FILE, JSON.stringify(data));
@@ -48,25 +45,32 @@ export async function bump(key: string, by: 1 | -1, day = today()): Promise<numb
   return getCount(key, day);
 }
 
-/** [key, day]: the IP counter resets daily, the visitor (cookie) counter never does. */
-const keys = (ip: string, cid: string): [string, string][] => [[`full-demo-ip:${ip}`, today()], [`full-demo-visitor:${cid}`, EVER]];
+// Signed-in free users get an individual allowance. Guests share the IP and browser limits.
+function keys(ip:string, cid:string|null, userId?:string) {
+  if (userId) return ["full-demo-user:"+userId];
+  return ["full-demo-ip:"+ip, ...(cid ? ["full-demo-visitor:"+cid] : [])];
+}
 
-/** Free tries left: the lower of the IP and the visitor counters. */
-export async function demoRemaining(ip: string, cid: string | null) {
-  const counts = await Promise.all(keys(ip, cid ?? "-").map(([k, day], i) => (i === 1 && !cid ? 0 : getCount(k, day))));
-  return Math.max(0, DEMO_LIMIT - Math.max(...counts));
+export async function demoRemaining(ip:string,cid:string|null,userId?:string,day=today()) {
+  const counts=await Promise.all(keys(ip,cid,userId).map(k=>getCount(k,day)));
+  return Math.max(0, DEMO_LIMIT-Math.max(...counts));
 }
-/** Reserves one preview on both counters; false (and nothing reserved) if either is over the limit. */
-export async function demoReserve(ip: string, cid: string) {
-  const ks = keys(ip, cid);
-  if ((await demoRemaining(ip, cid)) <= 0) return false;
-  const after = await Promise.all(ks.map(([k, day]) => bump(k, 1, day)));
-  if (after.some((c) => c > DEMO_LIMIT)) { await demoRelease(ip, cid); return false; } // lost a race
-  return true;
+
+// Hold the request's UTC date through generation so a failure after midnight
+// releases yesterday's reservation, never a draft from the new day.
+export async function demoReserve(ip:string,cid:string,userId?:string,day=today()) {
+  if (await demoRemaining(ip,cid,userId,day) <= 0) return null;
+  const counts=await Promise.all(keys(ip,cid,userId).map(k=>bump(k,1,day)));
+  const remaining=DEMO_LIMIT-Math.max(...counts);
+  if(remaining<0) {
+    await demoRelease(ip,cid,userId,day);
+    return null;
+  }
+  return {day,remaining};
 }
-/** Gives the preview back (AI call failed: don't charge the visitor for our error). */
-export async function demoRelease(ip: string, cid: string) {
-  await Promise.all(keys(ip, cid).map(([k, day]) => bump(k, -1, day)));
+
+export async function demoRelease(ip:string,cid:string,userId?:string,day=today()) {
+  await Promise.all(keys(ip,cid,userId).map(k=>bump(k,-1,day)));
 }
 
 const SYSTEM = "Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules;

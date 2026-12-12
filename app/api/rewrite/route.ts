@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 }
 
 async function handle(req: NextRequest) {
-  // Paid users and admins only. Visitors get the one free post from /api/demo.
+  // Paid users and admins only. Visitors get free daily drafts from /api/demo.
   const user = await currentUser();
   if (!user || !hasAccess(user)) return NextResponse.json({ error: "Get lifetime access to use Reframe." }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));

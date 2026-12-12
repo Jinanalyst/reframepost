@@ -46,3 +46,40 @@ test("Lifetime AI tools work beyond 50 requests and never consume anonymous allo
   }
   assert.equal(attempts,4);
 });
+
+test("free drafts allow five successes per UTC day, release failures and isolate accounts",async()=>{
+  let file="{}";
+  const memory={
+    fs:{promises:{readFile:async()=>file,writeFile:async(_:string,value:string)=>{file=value;},mkdir:async()=>{}}},
+    "./db":{hasDb:()=>false},"./voice":{},"./ai/provider":{},"./ai/rewrite":{},
+  };
+  const code=readFileSync(new URL("../lib/demo.ts",import.meta.url),"utf8");
+  const js=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+  const demo={} as typeof import("../lib/demo");
+  new Function("exports","require",js)(demo,(key:string)=>(memory as Record<string,unknown>)[key]??requireModule(key));
+  let ready=false;
+  const {NextRequest}=requireModule("next/server");
+  const req=()=>new NextRequest("https://example.org/",{method:"POST",body:JSON.stringify({tweet:"A long enough tweet"})});
+  const api=route("demo",{
+    "@/lib/session":{currentUser:async()=>({id:"member"}),hasAccess:()=>false},
+    "@/lib/ai/provider":{aiConfigured:()=>ready},
+    "@/lib/x":{stripLinks:(s:string)=>s},
+    "@/lib/demo":{...demo,demoRewrite:async()=>({text:"Full post"})},
+  });
+  assert.equal((await api.POST(req())).status,503);
+  ready=true;
+  for(let left=4;left>=0;left--){
+    const response=await api.POST(req());
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).remaining,left);
+  }
+  assert.equal((await api.POST(req())).status,429);
+  assert.equal((await (await api.GET(req())).json()).remaining,0);
+  assert.equal(await demo.demoRemaining("different","browser","member"),0);
+  assert.equal(await demo.demoRemaining("unknown","browser","another"),5);
+  assert.equal(await demo.demoRemaining("unknown","browser","member","2099-01-01"),5);
+  for(let i=0;i<5;i++) assert.ok(await demo.demoReserve("ip","cookie"));
+  assert.equal(await demo.demoReserve("ip","different-cookie"),null);
+  assert.equal(await demo.demoReserve("new-ip","cookie"),null);
+  assert.equal(await demo.demoRemaining("ip","cookie",undefined,"2099-01-01"),5);
+});

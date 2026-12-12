@@ -20,9 +20,10 @@ function withCookie(res: NextResponse, cid: string) {
 
 export async function GET(req: NextRequest) {
   try {
-    if (hasAccess(await currentUser())) return NextResponse.json({unlimited:true, remaining:null}, {headers:{"Cache-Control":"private, no-store"}});
+    const user=await currentUser();
+    if (hasAccess(user)) return NextResponse.json({unlimited:true, remaining:null}, {headers:{"Cache-Control":"private, no-store"}});
     const cid = validCid(req.cookies.get(DEMO_COOKIE)?.value);
-    return NextResponse.json({ remaining: await demoRemaining(ipOf(req), cid) });
+    return NextResponse.json({ remaining: await demoRemaining(ipOf(req), cid,user?.id) }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (e) {
     console.error("demo remaining failed", e);
     return NextResponse.json({ remaining: null });
@@ -38,18 +39,20 @@ export async function POST(req: NextRequest) {
   const ip = ipOf(req);
   const cid = validCid(req.cookies.get(DEMO_COOKIE)?.value) ?? randomUUID();
   try {
-    if (hasAccess(await currentUser())) {
+    const user=await currentUser();
+    if (hasAccess(user)) {
       if (!aiConfigured()) return NextResponse.json({error:"AI is not configured."},{status:503});
       return NextResponse.json({...await demoRewrite(tweet),unlimited:true,remaining:null});
     }
-    if (!(await demoReserve(ip, cid))) return withCookie(NextResponse.json({ limit: true }, { status: 429 }), cid);
-    if (!aiConfigured()) { await demoRelease(ip, cid); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
+    const reservation=await demoReserve(ip,cid,user?.id);
+    if (!reservation) return withCookie(NextResponse.json({ limit: true, remaining:0 }, { status: 429 }), cid);
+    if (!aiConfigured()) { await demoRelease(ip,cid,user?.id,reservation.day); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {
       const preview = await demoRewrite(tweet);
-      return withCookie(NextResponse.json({ ...preview, remaining: 0 }), cid);
+      return withCookie(NextResponse.json({ ...preview, remaining: reservation.remaining }), cid);
     } catch (e) {
       console.error("demo generation failed", e);
-      await demoRelease(ip, cid);
+      await demoRelease(ip,cid,user?.id,reservation.day);
       return withCookie(NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 }), cid);
     }
   } catch (e) {
