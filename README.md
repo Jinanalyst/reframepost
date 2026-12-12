@@ -1,7 +1,7 @@
 # Reframe
 
 Turn your best tweets into LinkedIn posts, then schedule them. $49 one-time (Polar).
-Stack: Next.js 15 (App Router) · Tailwind 4 · MySQL + Drizzle · Auth.js (Google) · Groq · LinkedIn Posts API · Polar · Resend.
+Stack: Next.js 15 (App Router) · Tailwind 4 · MySQL + Drizzle · Auth.js (Google) · Claude (optional NVIDIA and Groq fallbacks) · LinkedIn Posts API · Polar · Resend.
 
 ## Run locally
 ```

@@ -1,5 +1,5 @@
 // "Write 30 posts": drafts from the project's brief and status note, through the existing AI chain
-// (lib/ai/provider: NVIDIA → Groq → Claude, whichever keys are set). Output is only ever saved as drafts.
+// (lib/ai/provider: Claude → NVIDIA → Groq, whichever keys are set). Output is only ever saved as drafts.
 import { generate } from "@/lib/ai/provider";
 import { emojiCount, findDuplicate, generationMix, hashtags, links, openingLine, KIND_LABELS, type Kind } from "./core.ts";
 import { MAX_POST_LEN } from "./config.ts";

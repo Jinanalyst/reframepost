@@ -2,8 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import Groq from "groq-sdk";
 
 // All AI calls go through generate(). Server-side only: keys never reach the browser.
-// Order: NVIDIA (GLM) → Groq → Claude, skipping any provider whose key is unset.
-// `opts.model` / `opts.maxTokens` are Groq settings for the homepage demo (cheap model, short output);
+// Order: Claude → NVIDIA (GLM) → Groq, skipping any provider whose key is unset.
+// Only Groq uses the demo model override. maxTokens is the task output budget.
 // `opts.temperature` is used by the LinkedIn rewrite (lower = sticks closer to the tweet's facts).
 type Opts = { model?: string; maxTokens?: number; temperature?: number };
 
@@ -55,20 +55,18 @@ async function groq(system: string, user: string, opts: Opts): Promise<string> {
   return res.choices[0]?.message?.content ?? "";
 }
 
-// Claude: last fallback. No temperature (the model rejects sampling params) and no JSON mode:
-// the prompts already ask for JSON and the parsers pull the {...} out of the text.
-async function claude(system: string, user: string, _opts: Opts): Promise<string> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 1 });
-  const res = await client.beta.messages.create({
-    model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
-    max_tokens: 16000,
+// Prompts request JSON directly and parsers extract the object from the answer.
+async function claude(system: string, user: string, opts: Opts): Promise<string> {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 0 });
+  const res = await client.messages.create({
+    model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+    // Include headroom for adaptive thinking, especially for the 400-token demo.
+    max_tokens: (opts.maxTokens ?? 4096) + 1024,
     output_config: { effort: (process.env.ANTHROPIC_EFFORT as "low" | "medium" | "high") || "low" },
-    // On a safety decline the API retries on another Claude model inside the same call.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
     system,
     messages: [{ role: "user", content: user }],
   });
+  if (res.stop_reason === "max_tokens") throw new Error("Claude output truncated");
   if (res.stop_reason === "refusal") throw new Error("Claude refused");
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
   if (!text) throw new Error(`Claude empty answer (${res.stop_reason})`);
@@ -77,9 +75,9 @@ async function claude(system: string, user: string, _opts: Opts): Promise<string
 
 type Provider = { name: string; key: string; run: (s: string, u: string, o: Opts) => Promise<string> };
 const PROVIDERS: Provider[] = [
+  { name: "Claude", key: "ANTHROPIC_API_KEY", run: claude },
   { name: "NVIDIA", key: "NVIDIA_API_KEY", run: nvidia },
   { name: "Groq", key: "GROQ_API_KEY", run: groq },
-  { name: "Claude", key: "ANTHROPIC_API_KEY", run: claude },
 ];
 
 // Tries each configured provider in order; throws the last error if all fail.
@@ -93,7 +91,7 @@ export async function generate(system: string, user: string, opts: Opts = {}): P
     } catch (e) {
       last = e;
       const next = chain[i + 1];
-      if (next) console.warn(`${p.name} failed, falling back to ${next.name}:`, e instanceof Error ? e.message : e);
+      if (next) console.warn(`${p.name} failed, falling back to ${next.name}:`, e instanceof Error ? e.name : "Error");
     }
   }
   throw last;
