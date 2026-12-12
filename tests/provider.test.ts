@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generate, aiConfigured } from "../lib/ai/provider.ts";
 
-test("Claude handles demos first and configured backups cover failures", async (t) => {
+test("Claude handles paid requests first and configured backups cover failures", async (t) => {
   const original = process.env;
   process.env = { ...original };
   t.after(() => { process.env = original; });
@@ -35,4 +35,37 @@ test("Claude handles demos first and configured backups cover failures", async (
   assert.equal(await demo(), "backup");
   const backup = process.env.NVIDIA_MODEL || "z-ai/glm-5.3-flash";
   assert.deepEqual(calls.slice(1), ["override", backup, backup]);
+});
+
+test("free tools only use Groq and NVIDIA, including invalid output and missing keys", async t=>{
+  const original=process.env;
+  process.env={...original,ANTHROPIC_API_KEY:"paid-test",GROQ_API_KEY:"free-test",NVIDIA_API_KEY:"backup-test",GROQ_MODEL:"hook-test",NVIDIA_MODEL:"nvidia-test"};
+  t.after(()=>{process.env=original;});
+  const calls:string[]=[];
+  let invalid=false;
+  let fail=false;
+  t.mock.method(globalThis,"fetch",async (url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    calls.push(body.model);
+    if(fail) return Response.json({error:"offline"},{status:503});
+    const content=invalid && body.model==="hook-test"?"bad":"ok";
+    return Response.json({choices:[{message:{content}}]});
+  });
+  assert.equal(await generate("s","u",{tier:"free",model:"llama-3.1-8b-instant"}),"ok");
+  assert.deepEqual(calls.splice(0),["llama-3.1-8b-instant"]);
+  invalid=true;
+  assert.equal(await generate("s","u",{tier:"free",accept:s=>s==="ok"}),"ok");
+  assert.deepEqual(calls.splice(0),["hook-test","nvidia-test"]);
+  fail=true;
+  await assert.rejects(generate("s","u",{tier:"free"}));
+  assert.deepEqual(calls.splice(0),["hook-test","nvidia-test"]);
+  delete process.env.GROQ_API_KEY;
+  fail=false;
+  assert.equal(await generate("s","u",{tier:"free"}),"ok");
+  assert.deepEqual(calls.splice(0),["nvidia-test"]);
+  delete process.env.NVIDIA_API_KEY;
+  assert.equal(aiConfigured("free"),false);
+  assert.equal(aiConfigured("paid"),true);
+  await assert.rejects(generate("s","u",{tier:"free"}),/No AI provider/);
+  assert.deepEqual(calls,[]);
 });

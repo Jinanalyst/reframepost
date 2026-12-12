@@ -1,7 +1,10 @@
 # Reframe
 
 Turn your best tweets into LinkedIn posts, then schedule them. $49 one-time (Polar).
-Stack: Next.js 15 (App Router) · Tailwind 4 · MySQL + Drizzle · Auth.js (Google) · Claude (optional NVIDIA and Groq fallbacks) · LinkedIn Posts API · Polar · Resend.
+Stack: Next.js 15 (App Router) · Tailwind 4 · MySQL + Drizzle · Auth.js (Google) · Anthropic, NVIDIA and Groq · LinkedIn Posts API · Polar · Resend.
+
+## AI routing
+Free drafts use Groq (llama-3.1-8b-instant), then NVIDIA. Free Hook Checker uses GROQ_MODEL (default openai/gpt-oss-120b), then NVIDIA. Configure at least one of GROQ_API_KEY or NVIDIA_API_KEY for free tools. Paid and admin requests prefer Claude, then NVIDIA, then Groq. Missing keys are skipped.
 
 ## Run locally
 ```

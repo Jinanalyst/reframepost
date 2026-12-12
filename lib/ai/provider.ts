@@ -2,10 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import Groq from "groq-sdk";
 
 // All AI calls go through generate(). Server-side only: keys never reach the browser.
-// Order: Claude → NVIDIA (GLM) → Groq, skipping any provider whose key is unset.
+// Paid: Claude → NVIDIA → Groq. Free: Groq → NVIDIA, never Claude.
 // Only Groq uses the demo model override. maxTokens is the task output budget.
 // `opts.temperature` is used by the LinkedIn rewrite (lower = sticks closer to the tweet's facts).
-type Opts = { model?: string; maxTokens?: number; temperature?: number };
+export type Tier = "free" | "paid";
+type Opts = { tier?: Tier; accept?: (text: string) => boolean; model?: string; maxTokens?: number; temperature?: number };
 
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const NVIDIA_TIMEOUT_MS = 45_000;
@@ -15,7 +16,6 @@ const NVIDIA_DEFAULT_MAX = 4096;
 
 const CLAUDE_TIMEOUT_MS = 60_000;
 
-export const aiConfigured = () => !!(process.env.NVIDIA_API_KEY || process.env.GROQ_API_KEY || process.env.ANTHROPIC_API_KEY);
 
 async function nvidia(system: string, user: string, opts: Opts): Promise<string> {
   const res = await fetch(NVIDIA_URL, {
@@ -44,7 +44,7 @@ async function nvidia(system: string, user: string, opts: Opts): Promise<string>
 }
 
 async function groq(system: string, user: string, opts: Opts): Promise<string> {
-  const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  const client = new Groq({ apiKey: process.env.GROQ_API_KEY, ...(opts.tier==="free" ? { maxRetries:0, timeout:12000 } : {}) });
   const res = await client.chat.completions.create({
     model: opts.model || process.env.GROQ_MODEL || "openai/gpt-oss-120b",
     temperature: opts.temperature ?? 0.7,
@@ -52,7 +52,9 @@ async function groq(system: string, user: string, opts: Opts): Promise<string> {
     response_format: { type: "json_object" },
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
   });
-  return res.choices[0]?.message?.content ?? "";
+  const choice = res.choices[0];
+  if (!choice?.message?.content?.trim() || choice.finish_reason === "length") throw new Error("Incomplete Groq response");
+  return choice.message.content;
 }
 
 // Prompts request JSON directly and parsers extract the object from the answer.
@@ -74,20 +76,26 @@ async function claude(system: string, user: string, opts: Opts): Promise<string>
 }
 
 type Provider = { name: string; key: string; run: (s: string, u: string, o: Opts) => Promise<string> };
-const PROVIDERS: Provider[] = [
-  { name: "Claude", key: "ANTHROPIC_API_KEY", run: claude },
-  { name: "NVIDIA", key: "NVIDIA_API_KEY", run: nvidia },
-  { name: "Groq", key: "GROQ_API_KEY", run: groq },
-];
+const claudeProvider: Provider = { name:"Claude", key:"ANTHROPIC_API_KEY", run:claude };
+const nvidiaProvider: Provider = { name:"NVIDIA", key:"NVIDIA_API_KEY", run:nvidia };
+const groqProvider: Provider = { name:"Groq", key:"GROQ_API_KEY", run:groq };
+const routes: Record<Tier, Provider[]> = {
+  free: [groqProvider, nvidiaProvider],
+  paid: [claudeProvider, nvidiaProvider, groqProvider],
+};
+const configured = (tier:Tier = "paid") => routes[tier].filter(p=>process.env[p.key]?.trim());
+export const aiConfigured = (tier:Tier = "paid") => configured(tier).length > 0;
 
 // Tries each configured provider in order; throws the last error if all fail.
 export async function generate(system: string, user: string, opts: Opts = {}): Promise<string> {
-  const chain = PROVIDERS.filter((p) => process.env[p.key]);
+  const chain = configured(opts.tier);
   if (!chain.length) throw new Error("No AI provider configured");
   let last: unknown;
   for (const [i, p] of chain.entries()) {
     try {
-      return await p.run(system, user, opts);
+      const text = await p.run(system, user, opts);
+      if (opts.accept && !opts.accept(text)) throw new Error("Unusable model response");
+      return text;
     } catch (e) {
       last = e;
       const next = chain[i + 1];

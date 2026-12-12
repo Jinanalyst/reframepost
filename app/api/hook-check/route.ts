@@ -28,13 +28,13 @@ export async function POST(req: NextRequest) {
   const ip = ipOf(req);
   try {
     if (hasAccess(await currentUser())) {
-      if (!aiConfigured()) return NextResponse.json({error:"The checker is resting. Try again soon."},{status:503});
-      return NextResponse.json({result:await checkHook(tweet),unlimited:true,remaining:null});
+      if (!aiConfigured("paid")) return NextResponse.json({error:"The checker is resting. Try again soon."},{status:503});
+      return NextResponse.json({result:await checkHook(tweet,"paid"),unlimited:true,remaining:null});
     }
     if (!(await hookReserve(ip))) return NextResponse.json({ error: LIMIT_MSG, limit: true, remaining: 0 }, { status: 429 });
-    if (!aiConfigured()) { await hookRelease(ip); return NextResponse.json({ error: "The checker is resting. Try again soon." }, { status: 503 }); }
+    if (!aiConfigured("free")) { await hookRelease(ip); return NextResponse.json({ error: "The checker is resting. Try again soon." }, { status: 503 }); }
     try {
-      const result = await checkHook(tweet);
+      const result = await checkHook(tweet,"free");
       return NextResponse.json({ result, remaining: await hookRemaining(ip) });
     } catch (e) {
       console.error("hook check failed", e);

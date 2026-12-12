@@ -83,3 +83,26 @@ test("free drafts allow five successes per UTC day, release failures and isolate
   assert.equal(await demo.demoReserve("new-ip","cookie"),null);
   assert.equal(await demo.demoRemaining("ip","cookie",undefined,"2099-01-01"),5);
 });
+
+test("public endpoints use server-side access and ignore the submitted tier", async()=>{
+  let user:{id:string;plan:string}|null=null;
+  const seen:string[]=[];
+  const record=async (_:string,tier:string)=>{seen.push(tier);return {text:"Draft"};};
+  const mocks={
+    "@/lib/session":{currentUser:async()=>user,hasAccess:()=>user?.plan==="lifetime"},
+    "@/lib/ai/provider":{aiConfigured:(tier:string)=>{seen.push(tier);return true;}},
+    "@/lib/x":{stripLinks:(s:string)=>s},
+    "@/lib/demo":{DEMO_COOKIE:"rf_demo",DEMO_MAX_INPUT:500,demoReserve:async()=>({remaining:4}),demoRewrite:record},
+    "@/lib/hook":{HOOK_MAX_INPUT:280,hookReserve:async()=>true,hookRemaining:async()=>9,checkHook:record},
+  };
+  const {NextRequest}=requireModule("next/server");
+  for(const account of [null,{id:"1",plan:"free"},{id:"2",plan:"lifetime"}]){
+    user=account;
+    const tier=account?.plan==="lifetime"?"paid":"free";
+    for(const name of ["demo","hook-check"]){
+      const request=new NextRequest("https://example.org/",{method:"POST",body:JSON.stringify({tweet:"We shipped today.",tier:tier==="paid"?"free":"paid"})});
+      assert.equal((await route(name,mocks).POST(request)).status,200);
+      assert.deepEqual(seen.splice(0),[tier,tier]);
+    }
+  }
+});

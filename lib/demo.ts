@@ -1,9 +1,9 @@
-import { guard, rules } from "./voice";
+import { guard, rules, readVoice, type SavedVoice } from "./voice";
 import { promises as fs } from "fs";
 import path from "path";
 import { sql } from "drizzle-orm";
 import { db, hasDb } from "./db";
-import { generate } from "./ai/provider";
+import { generate, type Tier } from "./ai/provider";
 import { splitPlain } from "./ai/rewrite";
 
 export const DEMO_LIMIT = 5;
@@ -86,15 +86,21 @@ function parse(raw: string): { hook: string; body: string } | null {
   return { hook, body: body.startsWith(hook) ? body.slice(hook.length).trim() : body };
 }
 
-export async function demoRewrite(tweet: string) {
-  const user = `Tweet:\n${tweet}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await generate(SYSTEM, user, { model: DEMO_MODEL, maxTokens: DEMO_MAX_TOKENS }).catch((e) => { if (attempt === 1) throw e; return ""; });
+export async function demoRewrite(tweet: string, tier: Tier, saved?: SavedVoice) {
+  const voice = tier === "paid" && saved ? readVoice(saved) : undefined;
+  const user = JSON.stringify({source:tweet,voice});
+  const usable = (raw:string) => {
     const post = parse(raw);
-    if (post) {
-      const text=[post.hook,post.body].filter(Boolean).join("\n\n");
-      if (text.length<=3000 && guard(tweet,text)) return {text,source:tweet};
-    }
+    const text = post ? [post.hook,post.body].filter(Boolean).join("\n\n") : "";
+    return text && text.length<=3000 && guard(tweet,text,voice?.profile) ? text : null;
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await generate(SYSTEM, user, {
+      tier, model: tier === "free" ? DEMO_MODEL : undefined, maxTokens: DEMO_MAX_TOKENS,
+      accept: text=>!!usable(text),
+    }).catch(e=>{ if (attempt===1) throw e; return ""; });
+    const text=usable(raw);
+    if (text) return {text,source:tweet};
   }
   throw new Error("Model returned no usable post");
 }

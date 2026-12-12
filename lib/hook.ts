@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { generate } from "./ai/provider";
+import { generate, type Tier } from "./ai/provider";
 import { bump, getCount } from "./demo";
 
 /** Free Tweet Hook Checker (lead magnet). No login; limited per IP per day. */
@@ -89,11 +89,11 @@ function parse(raw: string, draft: string): HookResult | null {
  * Good JSON but an unusable recommended_tweet (over 280 characters, etc.): retry once too; after that the
  * score is returned without recommended_tweet and the page hides that card.
  */
-export async function checkHook(tweet: string): Promise<HookResult> {
+export async function checkHook(tweet: string, tier: Tier): Promise<HookResult> {
   const user = `Tweet draft:\n${tweet}`;
   let fallback: HookResult | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await generate(SYSTEM, user, { maxTokens: HOOK_MAX_TOKENS }).catch((e) => { if (attempt === 1 && !fallback) throw e; return ""; });
+    const raw = await generate(SYSTEM, user, { tier, maxTokens: HOOK_MAX_TOKENS, accept: text=>!!parse(text,tweet) }).catch((e) => { if (attempt === 1 && !fallback) throw e; return ""; });
     const out = parse(raw, tweet);
     if (out?.recommended_tweet) return out;
     fallback ??= out;

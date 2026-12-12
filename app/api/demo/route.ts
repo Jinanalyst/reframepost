@@ -41,14 +41,14 @@ export async function POST(req: NextRequest) {
   try {
     const user=await currentUser();
     if (hasAccess(user)) {
-      if (!aiConfigured()) return NextResponse.json({error:"AI is not configured."},{status:503});
-      return NextResponse.json({...await demoRewrite(tweet),unlimited:true,remaining:null});
+      if (!aiConfigured("paid")) return NextResponse.json({error:"AI is not configured."},{status:503});
+      return NextResponse.json({...await demoRewrite(tweet,"paid",user?.voiceSamples),unlimited:true,remaining:null});
     }
     const reservation=await demoReserve(ip,cid,user?.id);
     if (!reservation) return withCookie(NextResponse.json({ limit: true, remaining:0 }, { status: 429 }), cid);
-    if (!aiConfigured()) { await demoRelease(ip,cid,user?.id,reservation.day); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
+    if (!aiConfigured("free")) { await demoRelease(ip,cid,user?.id,reservation.day); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {
-      const preview = await demoRewrite(tweet);
+      const preview = await demoRewrite(tweet,"free");
       return withCookie(NextResponse.json({ ...preview, remaining: reservation.remaining }), cid);
     } catch (e) {
       console.error("demo generation failed", e);
