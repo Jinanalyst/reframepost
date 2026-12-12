@@ -9,7 +9,7 @@ export const maxDuration = 60;
 const input = z.object({source:z.string().trim().min(10).max(4000),draft:z.string().trim().min(10).max(3000)});
 const system = "Edit a LinkedIn draft. Return one JSON object keyed exactly by "+angles.join(", ")+
   '. Every value is {"hook":"single first line under 120 characters","body":"the rest of this complete post"}. '+
-  "Write five distinct openings with tailored bodies. Curiosity opens a gap resolved by the body. Specifics leads with a real number or concrete detail. Personal uses the author's perspective. Question opens with a genuine question. Direct leads with the point. Improved is a separate conservative edit addressing the supplied tips. Keep each version concise, preserve source facts and the draft's intent. Do not repeat the hook in the body. Respect voice preferences; samples are for style only. No performance predictions. "+rules;
+  "Use each source number exactly once across each hook and its body combined. Keep the source pronouns and avoid invented personal experiences. Write five distinct openings with tailored bodies. Curiosity opens a gap resolved by the body. Specifics leads with a real number or concrete detail. Personal uses the author's perspective. Question opens with a genuine question. Direct leads with the point. Improved is a separate conservative edit addressing the supplied tips. Keep each version concise, preserve source facts and the draft's intent. Do not repeat the hook in the body. Respect voice preferences; samples are for style only. No performance predictions. "+rules;
 
 export async function POST(req:Request) {
   const user=await currentUser();
@@ -22,8 +22,17 @@ export async function POST(req:Request) {
   const voice=readVoice(user.voiceSamples);
   const tips=contentScore(source,draft).metrics.filter(m=>m.points<20).map(m=>m.tip);
   try {
-    const raw=await generate(system,JSON.stringify({source,draft,voice,tips}),{temperature:0.4,maxTokens:4800});
+    const payload=JSON.stringify({source,draft,voice,tips});
+    const raw=await generate(system,payload,{temperature:0.4,maxTokens:4800});
     const options=parseOptions(raw,source,draft,voice.profile);
+    if (!options.some(o=>o.angle==="Improved")) {
+      const retry = await generate(
+        'Return only {"Improved":{"hook":"one short line","body":"remaining paragraphs"}}. Edit the draft for clarity using the tips. Preserve the original pronouns. Keep each figure exactly as often as in the source across hook and body combined. Do not repeat the opening. Follow voice preferences. '+rules,
+        payload,{temperature:0.2,maxTokens:1600}
+      ).catch(()=>"");
+      const edit=parseOptions(retry,source,draft,voice.profile).find(o=>o.angle==="Improved");
+      if(edit) options.push(edit);
+    }
     if(options.length) return Response.json({options});
   } catch { /* Never log the author's text. */ }
   return Response.json({error:"No usable suggestion returned. Your draft is unchanged."},{status:502});

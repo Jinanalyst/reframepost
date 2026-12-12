@@ -35,11 +35,13 @@ export default function HookLab({source,text,apply,locked=false,examples}:{sourc
   const active=options?.includes(preview!)?preview:null;
   const improved=options?.find(o=>o.angle==="Improved");
   const hooks=options?.filter(o=>o.angle!=="Improved") ?? [];
+  const alternative=hooks.reduce<Option|undefined>((best,o)=>
+    !best || contentScore(source,o.text).total>contentScore(source,best.text).total ? o : best,undefined);
   const disabled=locked || busy || text.trim().length<10 || text.length>3000;
 
   async function generate(improve:boolean){
     if(options){
-      select((improve?improved:hooks[0])??null);
+      select((improve?(improved??alternative):hooks[0])??null);
       return;
     }
     setBusy(true);setError("");
@@ -49,7 +51,8 @@ export default function HookLab({source,text,apply,locked=false,examples}:{sourc
       if(!res.ok || !data.options?.length) {setError(data.error || "No suggestions available.");return;}
       const items:Option[]=data.options;
       setBatch({base:text,options:items});
-      select(items.find(o=>improve?o.angle==="Improved":o.angle!=="Improved")??items[0]);
+      const best=items.reduce((a,b)=>contentScore(source,a.text).total>=contentScore(source,b.text).total?a:b);
+      select(items.find(o=>improve?o.angle==="Improved":o.angle!=="Improved")??best);
     } catch {setError("Connection interrupted. Your draft is unchanged.");}
     finally{setBusy(false);}
   }
@@ -58,12 +61,12 @@ export default function HookLab({source,text,apply,locked=false,examples}:{sourc
     {text.trim() ? <Score source={source} text={text}/> : <div className="mt-4 rounded-xl border border-line p-4 font-semibold">Content Score · — / 100</div>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="btn btn-blue" disabled={disabled || (!!options && !hooks.length)} onClick={()=>generate(false)}>Hook Lab</button>
-      <button type="button" className="btn" disabled={disabled || (!!options && !improved)} onClick={()=>generate(true)}>Improve My Post</button>
+      <button type="button" className="btn" disabled={disabled} onClick={()=>generate(true)}>Improve My Post</button>
       {undo && text===undo.after && <button type="button" className="btn" disabled={locked||busy} onClick={()=>{apply(undo.before);setUndo(null);select(null);}}>Undo change</button>}
     </div>
     <p role="status" className="mt-2 text-xs leading-relaxed text-muted">
       {busy?"Writing and checking alternatives…":examples?"Prewritten examples. Try a different opening or preview the full edit.":options?
-        "Review the full post before applying. Missing options were unavailable or filtered out.":
+        improved ? "Review the full post before applying. Missing options were unavailable or filtered out." : "No separate full edit passed the checks. Improve My Post previews the highest-scoring available draft.":
         "Either button uses 1 of 50 daily rewrites for up to five openings and one full edit. Previewing the same batch is free."}
     </p>
     {error && <p role="alert" className="mt-2 text-red-800">{error}</p>}
