@@ -9,7 +9,7 @@ import { removed, readVoice, type SavedVoice } from "@/lib/voice";
 import { useRouter } from "next/navigation";
 
 import { FORMATS as FORMAT_IDS, FORMAT_LABELS, type Format } from "@/lib/ai/formats";
-type Out = Record<Format, string>;
+type Out = Partial<Record<Format, string>>;
 type Metrics = { likes: number; retweets: number; replies: number; quotes: number; bookmarks: number; impressions: number };
 type Photo = { key: string; url: string; alt?: string };
 export type TopTweet = { id: string; text: string; why: string; date: string; m: Metrics; photos: Photo[] };
@@ -58,6 +58,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
   initialPaste?: string;
 }) {
+  const [reasons,setReasons]=useState<Partial<Record<Format,string>>>({});
   const [fallback,setFallback]=useState<Format[]>([]);
   const [suggestion,suggest]=useState<Suggestion|null>(null);
   const seen=useRef(new Set<Format>());
@@ -66,6 +67,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     setEditing(!editing);
     if(!editing || !baseline.current || !text.trim() || seen.current.has(tab)) return;
     const original=baseline.current[tab];
+    if (!original) return;
     const kinds:Suggestion[]=removed(original,text);
     if(text.length<original.length*0.7) kinds.push("short");
     if(!kinds.length) return;
@@ -117,7 +119,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     setSrcTab("paste");setTweet(result.source);setSrc({text:result.source});
     setTab(result.format);setText(result.text);setObjective(result.objective);
     setOut({...result.outputs,[result.format]:result.text});baseline.current=result.outputs;
-    setFallback(result.fallback||[]);
+    setFallback(result.fallback||[]); setReasons(result.reasons??{});
   },[accountId]);
   const [copied, setCopied] = useState(false);
 
@@ -128,7 +130,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   };
   const switchTab = (to: SrcTab) => { if (to !== srcTab) { setSrcTab(to); setShowAll(false); } };
 
-  async function gen(v: number, from?: Source) {
+  async function gen(v: number, from?: Source, retry?: Format) {
     const source = from ?? src;
     setBusy("gen"); setPending(source); setMsg({ t: "" }); setPickTime(false);
     requestAnimationFrame(() => {
@@ -136,11 +138,24 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
       if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({objective:objective||undefined,...(source.tweetId ? { tweetId: source.tweetId, variation: v } : { tweet: source.text, variation: v })}) });
+      body: JSON.stringify({format:retry,objective:objective||undefined,...(source.tweetId ? { tweetId: source.tweetId, variation: v } : { tweet: source.text, variation: v })}) }).catch(()=>null);
+    if (!r) { setBusy(""); setPending(null); return setMsg({t:"Connection lost. Please try again."}); }
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
-    if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
-    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setVariation(v); setText(j.outputs[tab]);
+    if (!r.ok || !j.outputs || !j.versions?.length) return setMsg({ t: j.error || "Server error. Please try again." });
+    if (retry && out) {
+      const draft = j.outputs[retry];
+      if (!draft) return setMsg({t:"No draft passed review. Try adding more detail to the source."});
+      if (Object.values(out).some(value=>value?.replace(/\s+/g," ")===draft.replace(/\s+/g," "))) return setMsg({t:"This draft repeats another format. Try again."});
+      setOut({...out,[retry]:draft});
+      baseline.current={...baseline.current,[retry]:draft};
+      setFallback(prev=>prev.filter(k=>k!==retry));
+      setTab(retry); setText(draft); setVariation(v);
+      return;
+    }
+    const selected: Format = j.outputs[tab] ? tab : j.versions[0].format;
+    setTab(selected);
+    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setReasons(j.reasons??{}); setVariation(v); setText(j.outputs[selected]);
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
@@ -153,7 +168,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     replaceImages(fromPhotos(t.photos ?? [])); // the tweet's photos come along automatically
     gen(0, { text: t.text, tweetId: t.id });
   }
-  function pick(k: Format) { if(editing) finishEdit(); setTab(k); setExpanded(false); if (out) setText(out[k]); }
+  function pick(k: Format) { if(editing) finishEdit(); setTab(k); setExpanded(false); if (out) setText(out[k] ?? ""); setPickTime(false); }
 
   function addFiles(list: FileList | null) {
     const files = [...(list ?? [])];
@@ -318,11 +333,11 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
 
       {/* ---------- LinkedIn versions ---------- */}
       <section id="result" aria-label="LinkedIn versions" className="min-w-0 flex-[999_1_480px] scroll-mt-6 rounded-2xl border border-line bg-white p-5">
-        {out && busy!=="gen" && <a href="#draft-tools" className="mb-4 block text-sm font-semibold text-brand hover:underline">Content Score · Hook Lab · Improve My Post ↓</a>}
+        {out && !fallback.includes(tab) && busy!=="gen" && <a href="#draft-tools" className="mb-4 block text-sm font-semibold text-brand hover:underline">Content Score · Hook Lab · Improve My Post ↓</a>}
         <div role="group" aria-label="Format" className="flex flex-wrap gap-2">
           {FORMATS.map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition ${tab === k ? "bg-ink text-white" : "bg-[#F0F0EC] text-[#3F444C] hover:bg-[#E6E6E1]"}`}>{l}</button>
+            <button key={k} type="button" disabled={!!busy} aria-pressed={tab === k} onClick={() => pick(k)}
+              className={`inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition ${tab === k ? "bg-ink text-white" : "bg-[#F0F0EC] text-[#3F444C] hover:bg-[#E6E6E1]"}`}>{l}{fallback.includes(k) && busy!=="gen" ? " · Retry" : ""}</button>
           ))}
         </div>
 
@@ -335,11 +350,15 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
                 <div className="h-3 w-11/12 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-4/5 rounded-full bg-[#E3EEF9]" />
                 <div className="h-3 w-3/5 rounded-full bg-[#E3EEF9]" /><div className="h-3 w-2/3 rounded-full bg-[#E3EEF9]" />
               </div>
-              <p className="mt-5 text-center text-sm text-muted">Writing 5 versions…</p>
+              <p className="mt-5 text-center text-sm text-muted">Writing drafts…</p>
+            </div>
+          ) : out && fallback.includes(tab) ? (
+            <div className="p-5">
+              <p>{reasons[tab] ?? "We couldn’t generate this format."} You can retry {FORMAT_LABELS[tab]} without changing your other drafts or edits.</p>
+              <button type="button" className="btn mt-3" disabled={!!busy} onClick={()=>gen(variation+1,undefined,tab)}>Retry {FORMAT_LABELS[tab]} only</button>
             </div>
           ) : out ? (
             <article className="p-5">
-              {fallback.includes(tab) && <p className="mb-3 text-sm text-amber-900">This format failed the checks. Showing a draft from another format instead.</p>}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
                 <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}</div></div>
@@ -420,7 +439,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
               </div>
               <div className="pb-4 pt-9 text-center">
                 <p className="font-display text-xl font-bold"><span aria-hidden="true">← </span>Pick a tweet to start</p>
-                <p className="mt-1 text-sm text-muted">You&apos;ll get 5 LinkedIn versions here: Story, Insight, List, Contrarian and Short.</p>
+                <p className="mt-1 text-sm text-muted">We’ll try five formats and show the drafts that pass review: Story, Insight, List, Contrarian and Short.</p>
               </div>
             </div>
           )}

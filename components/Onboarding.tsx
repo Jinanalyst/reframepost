@@ -30,7 +30,7 @@ export default function Onboarding({ initialStep, linkedinConnected, xConnected,
 
   async function tryIt() {
     setBusy(true); setMsg("");
-    const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tweet }) });
+    const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tweet, format: "story" }) });
     const j = await r.json(); setBusy(false);
     if (!r.ok) return setMsg(j.error);
     setPreview(j.outputs.story);

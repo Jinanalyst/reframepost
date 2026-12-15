@@ -1,3 +1,4 @@
+import {FORMATS} from "../lib/ai/formats.ts";
 import * as growth from "../lib/growth.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +25,7 @@ test("Lifetime AI tools work beyond 50 requests and never consume anonymous allo
     "@/lib/session":{currentUser:async()=>account,hasAccess:(u:typeof account)=>u?.plan==="lifetime"},
     "@/lib/usage":{consume:exhausted,LIMITS:{user:50}},
     "@/lib/ai/provider":{aiConfigured:()=>true,generate:async()=>"{}"},
-    "@/lib/ai/rewrite":{rewrite:async()=>({outputs:{story:"Test draft"}})},
+    "@/lib/ai/rewrite":{FORMATS,rewrite:async()=>({outputs:{story:"Test draft"}})},
     "@/lib/content":{angles:["Direct"],contentScore:()=>({metrics:[]}),parseOptions:()=>[{angle:"Improved"}]},
     "@/lib/voice":{readVoice:()=>({}),rules:""},
     "@/lib/x":{stripLinks:(s:string)=>s},

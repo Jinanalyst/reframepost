@@ -24,6 +24,11 @@ export function analyze(samples: string[]): Profile {
     noQuestions: !!text && !samples.some(s=>question.test(s)), notes: "",
   };
 }
+export function suggestStyle(profile: Profile, samples: string[]): Profile {
+  const {tone, length} = analyze(samples);
+  return {...profile, tone, length};
+}
+
 export function readVoice(saved: SavedVoice): Voice {
   if (saved && !Array.isArray(saved)) return saved;
   return {samples:saved ?? [], profile:analyze(saved ?? [])};

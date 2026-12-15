@@ -28,6 +28,7 @@ export default function Draft({
       });
       const data = await res.json();
       if (!res.ok) throw Error(data.limit?"Daily free drafts used. Try again after 00:00 UTC.":data.error || "Try again later.");
+      if (paid && !data.outputs[idea.format.toLowerCase()]) throw Error("No " + idea.format + " draft passed review. Try again or add more detail to your source.");
       setResult(data);
       setText(paid ? data.outputs[idea.format.toLowerCase()] : data.text);
     } catch (e) {

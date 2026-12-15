@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {review,guard,readVoice,analyze,removed} from "../lib/voice.ts";
+import {review,guard,readVoice,analyze,removed,suggestStyle} from "../lib/voice.ts";
 
 test("voice supports earlier sample arrays and explicit preferences",()=>{
   const legacy=readVoice(["I learned this yesterday."]);
@@ -30,4 +30,27 @@ test("only suggest preferences reflected by an actual removal",()=>{
 test("guard catches new experience patterns and enforces explicit style",()=>{
   assert.equal(guard("Launched today.","I quit my job. Launched today."),false);
   assert.equal(guard("Launch 🚀","Launch 🚀",analyze(["Plain text"])),false);
+});
+
+test("analyzing new samples keeps both checked and unchecked preferences",()=>{
+  const profile={...analyze([]), noEmoji:true, noQuestions:true, noTags:false, notes:"Keep it plain"};
+  const next=suggestStyle(profile,["I learned this 🚀. What next?"]);
+  assert.deepEqual(next,{...profile,tone:"reflective",length:"short"});
+});
+
+import { styleExample } from "../lib/voice-example.ts";
+test("the example responds to each tone, length and exclusion",()=>{
+  const base=analyze([]);
+  const examples=new Set<string>();
+  for(const tone of ["direct","reflective","conversational"] as const){
+    for(const length of ["short","mixed","long"] as const){
+      const p={...base,tone,length};
+      const full=styleExample(p);
+      examples.add(full);
+      for(const key of ["noEmoji","noTags","noQuestions"] as const){
+        assert.deepEqual(removed(full,styleExample({...p,[key]:true})),[key]);
+      }
+    }
+  }
+  assert.equal(examples.size,9);
 });

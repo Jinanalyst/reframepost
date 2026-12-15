@@ -2,7 +2,7 @@ import {profileOf} from "@/lib/growth-db";
 import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { rewrite } from "@/lib/ai/rewrite";
+import { FORMATS, rewrite } from "@/lib/ai/rewrite";
 import { currentUser, hasAccess } from "@/lib/session";
 import { getTweet, markUsed, stripLinks } from "@/lib/x";
 
@@ -11,6 +11,7 @@ const Body = z.object({
   objective:z.enum(objectives).optional(),
   tweet: z.string().trim().min(10).max(4000).optional(),
   tweetId: z.string().regex(/^\d{1,32}$/).optional(), // one of the user's synced X posts
+  format: z.enum(FORMATS).optional(),
   variation: z.number().int().min(0).optional(),
 }).refine((b) => b.tweet || b.tweetId);
 
@@ -50,9 +51,9 @@ async function handle(req: NextRequest) {
 
   try {
     const business=(await profileOf(user.id))?.profile;
-    const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business&&objectiveFor(business))});
+    const { outputs, versions, fallback, reasons } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business&&objectiveFor(business))},parsed.data.format);
     if (tweetId) await markUsed(user.id, tweetId);
-    return NextResponse.json({ outputs, versions, fallback, source: tweet });
+    return NextResponse.json({ outputs, versions, fallback, reasons, source: tweet });
   } catch (e) {
     console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });
