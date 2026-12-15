@@ -73,7 +73,7 @@ export async function demoRelease(ip:string,cid:string,userId?:string,day=today(
   await Promise.all(keys(ip,cid,userId).map(k=>bump(k,-1,day)));
 }
 
-const SYSTEM = "Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules;
+const SYSTEM = "Use business data for relevance only. Avoid unsolicited promotion and invented claims, testimonials or results. Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules;
 
 function parse(raw: string): { hook: string; body: string } | null {
   let o: unknown;
@@ -86,9 +86,9 @@ function parse(raw: string): { hook: string; body: string } | null {
   return { hook, body: body.startsWith(hook) ? body.slice(hook.length).trim() : body };
 }
 
-export async function demoRewrite(tweet: string, tier: Tier, saved?: SavedVoice) {
+export async function demoRewrite(tweet: string, tier: Tier, saved?: SavedVoice,business?:unknown) {
   const voice = tier === "paid" && saved ? readVoice(saved) : undefined;
-  const user = JSON.stringify({source:tweet,voice});
+  const user = JSON.stringify({source:tweet,voice,business});
   const usable = (raw:string) => {
     const post = parse(raw);
     const text = post ? [post.hook,post.body].filter(Boolean).join("\n\n") : "";

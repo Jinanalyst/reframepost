@@ -1,3 +1,4 @@
+import * as growth from "../lib/growth.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,6 +8,7 @@ import ts from "typescript";
 // Execute the actual route handlers with in-memory auth, model and quota doubles.
 const requireModule = createRequire(import.meta.url);
 function route(name:string, mocks:Record<string,unknown>) {
+  mocks={"@/lib/growth":growth,"@/lib/growth-db":{profileOf:async()=>undefined},...mocks};
   const src = readFileSync(new URL("../app/api/"+name+"/route.ts",import.meta.url),"utf8");
   const js = ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const handlers:Record<string,(request:Request)=>Promise<Response>>={};

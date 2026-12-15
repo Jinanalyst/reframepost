@@ -5,13 +5,13 @@ import type { Format } from "@/lib/ai/formats";
 
 type Post = { hook: string; body: string };
 type Out = Record<Format, Post>;
-const SAMPLE = "Launched my SaaS 30 days ago. 3 paying customers. $147 MRR. Still figuring things out.";
+const SAMPLE = "Rewrote our welcome email. Cut the feature list and asked one question: What are you trying to finish today?";
 const SAMPLE_OUT: Out = {
-  story: {hook:"I launched my SaaS 30 days ago.",body:"3 paying customers.\n$147 MRR.\n\nI’m still figuring things out."},
-  insight: {hook:"I’m still figuring things out, even with 3 paying customers.",body:"It’s been 30 days since I launched my SaaS. Monthly recurring revenue is $147."},
-  list: {hook:"My SaaS, 30 days after launch",body:"• 3 paying customers\n• $147 MRR\n\nStill figuring things out."},
-  contrarian: {hook:"I have 3 paying customers and $147 MRR.",body:"30 days after launching my SaaS, I’m still figuring things out."},
-  short: {hook:"30 days since launch.",body:"3 paying customers. $147 MRR. Still figuring it out."},
+  story: {hook:"I opened our welcome email and found a list of features.",body:"I cut the list.\n\nNow I ask one question: What are you trying to finish today?"},
+  insight: {hook:"A welcome email can start a conversation.",body:"I replaced our feature list with a question.\n\nWhat are you trying to finish today?"},
+  list: {hook:"What changed in our welcome email?",body:"• Removed the feature list.\n• Asked what the reader wants to finish today."},
+  contrarian: {hook:"I left the product tour out of our welcome email.",body:"Instead of listing features, I asked what the reader is trying to finish today."},
+  short: {hook:"Our new welcome email asks one question.",body:"What are you trying to finish today?"},
 };
 const TABS: [Format, string, string][] = [
   ["story", "Story", "For people who like the journey."],

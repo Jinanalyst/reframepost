@@ -226,3 +226,22 @@ export const autopilotSpend = mysqlTable("autopilot_spend", {
   usd: double("usd").notNull().default(0),
   testUsd: double("test_usd").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.userId, t.month] })]);
+
+export const growthProfiles=mysqlTable("growth_profiles",{
+ userId:varchar("user_id",{length:36}).primaryKey(),
+ profile:json("profile").$type<import("../growth").Profile>().notNull(),
+ started:utc("started").notNull(),completed:json("completed").$type<number[]>().notNull()
+});
+export const growthLinks=mysqlTable("growth_links",{
+ id:varchar("id",{length:36}).primaryKey(),userId:varchar("user_id",{length:36}).notNull(),
+ draftId:varchar("draft_id",{length:36}),title:varchar("title",{length:200}).notNull(),
+ destination:text("destination").notNull(),created:utc("created").notNull()
+},t=>[index("growth_owner").on(t.userId,t.created)]);
+export const growthEvents=mysqlTable("growth_events",{
+ id:varchar("id",{length:64}).primaryKey(),userId:varchar("user_id",{length:36}).notNull(),
+ linkId:varchar("link_id",{length:36}).notNull(),kind:varchar("kind",{length:32}).notNull(),
+ amount:int("amount").notNull(),visitor:varchar("visitor",{length:64}),at:utc("at_time").notNull()
+},t=>[index("growth_period").on(t.userId,t.at)]);
+export const growthReports=mysqlTable("growth_reports",{
+ key:varchar("cache_key",{length:120}).primaryKey(),content:json("content").$type<string[]>().notNull()
+});

@@ -1,3 +1,4 @@
+import {profileOf} from "@/lib/growth-db";
 import { currentUser, hasAccess } from "@/lib/session";
 import { aiConfigured } from "@/lib/ai/provider";
 import { randomUUID } from "crypto";
@@ -42,13 +43,13 @@ export async function POST(req: NextRequest) {
     const user=await currentUser();
     if (hasAccess(user)) {
       if (!aiConfigured("paid")) return NextResponse.json({error:"AI is not configured."},{status:503});
-      return NextResponse.json({...await demoRewrite(tweet,"paid",user?.voiceSamples),unlimited:true,remaining:null});
+      return NextResponse.json({...await demoRewrite(tweet,"paid",user?.voiceSamples,user&&(await profileOf(user.id))?.profile),unlimited:true,remaining:null});
     }
     const reservation=await demoReserve(ip,cid,user?.id);
     if (!reservation) return withCookie(NextResponse.json({ limit: true, remaining:0 }, { status: 429 }), cid);
     if (!aiConfigured("free")) { await demoRelease(ip,cid,user?.id,reservation.day); return NextResponse.json({ error: "AI is not configured." }, { status: 503 }); }
     try {
-      const preview = await demoRewrite(tweet,"free");
+      const preview = await demoRewrite(tweet,"free",undefined,user&&(await profileOf(user.id))?.profile);
       return withCookie(NextResponse.json({ ...preview, remaining: reservation.remaining }), cid);
     } catch (e) {
       console.error("demo generation failed", e);

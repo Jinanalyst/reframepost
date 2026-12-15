@@ -1,3 +1,4 @@
+import {profileOf} from "@/lib/growth-db";
 import { aiConfigured } from "@/lib/ai/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -5,7 +6,9 @@ import { rewrite } from "@/lib/ai/rewrite";
 import { currentUser, hasAccess } from "@/lib/session";
 import { getTweet, markUsed, stripLinks } from "@/lib/x";
 
+import {objectives,objectiveFor} from "@/lib/growth";
 const Body = z.object({
+  objective:z.enum(objectives).optional(),
   tweet: z.string().trim().min(10).max(4000).optional(),
   tweetId: z.string().regex(/^\d{1,32}$/).optional(), // one of the user's synced X posts
   variation: z.number().int().min(0).optional(),
@@ -46,7 +49,8 @@ async function handle(req: NextRequest) {
   if (!aiConfigured()) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
 
   try {
-    const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0);
+    const business=(await profileOf(user.id))?.profile;
+    const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business&&objectiveFor(business))});
     if (tweetId) await markUsed(user.id, tweetId);
     return NextResponse.json({ outputs, versions, fallback, source: tweet });
   } catch (e) {

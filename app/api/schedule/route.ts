@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import {links,tracking} from "@/lib/growth-db";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { currentUser, hasAccess } from "@/lib/session";
 import { FORMATS, splitPlain } from "@/lib/ai/rewrite";
@@ -14,6 +15,12 @@ import { deleteImages, prepareImages, saveImages, type PreparedImage } from "@/l
 export const maxDuration = 60; // Post now uploads up to 4 images before creating the post
 
 const { scheduledPosts: sp, drafts } = schema;
+async function attachLinks(tx: Parameters<Parameters<typeof db.transaction>[0]>[0],userId:string,draftId:string,text:string){
+  for(const match of text.matchAll(/\/r\/([0-9a-f-]{36})/g)){
+    if(text.includes(tracking(match[1]))) await tx.update(links).set({draftId})
+      .where(and(eq(links.userId,userId),eq(links.id,match[1]),isNull(links.draftId)));
+  }
+}
 const When = z.discriminatedUnion("type", [
   z.object({ type: z.literal("now") }),
   z.object({ type: z.literal("next") }),
@@ -101,6 +108,7 @@ export async function POST(req: NextRequest) {
       id: draftId, userId: u.id, tweetId: b.data.tweetId ?? null, format: b.data.format, hook, body,
       status: "scheduled", approvedAt: new Date(), sourceText: b.data.sourceText, finalText: b.data.text,
     });
+    await attachLinks(tx,u.id,draftId,b.data.text);
     await saveImages(tx, draftId, u.id, images);
     await tx.insert(sp).values({ id, draftId, userId: u.id, scheduledAt: at });
   });
@@ -144,6 +152,10 @@ export async function PATCH(req: NextRequest) {
     try {
       await db.transaction(async (tx) => {
         if (!affected(await tx.update(sp).set({ status: "draft", nextAttemptAt: null }).where(mine))) throw new Gone();
+        if(text){
+          await tx.update(links).set({draftId:null}).where(and(eq(links.userId,u.id),eq(links.draftId,row.draftId)));
+          await attachLinks(tx,u.id,row.draftId,text);
+        }
         await tx.update(drafts).set({ status: "draft", approvedAt: null, ...(text ? { ...splitPlain(text), finalText: text } : {}) }).where(myDraft);
       });
     } catch (e) { if (e instanceof Gone) return busyErr(); throw e; }

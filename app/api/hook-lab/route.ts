@@ -1,3 +1,4 @@
+import {profileOf} from "@/lib/growth-db";
 import { z } from "zod";
 import { currentUser, hasAccess } from "@/lib/session";
 import { aiConfigured, generate } from "@/lib/ai/provider";
@@ -6,7 +7,7 @@ import { readVoice, rules } from "@/lib/voice";
 
 export const maxDuration = 60;
 const input = z.object({source:z.string().trim().min(10).max(4000),draft:z.string().trim().min(10).max(3000)});
-const system = "Edit a LinkedIn draft. Return one JSON object keyed exactly by "+angles.join(", ")+
+const system = "Use business context for audience only. Never add unverified results, testimonials or forced pitches. Edit a LinkedIn draft. Return one JSON object keyed exactly by "+angles.join(", ")+
   '. Every value is {"hook":"single first line under 120 characters","body":"the rest of this complete post"}. '+
   "Use each source number exactly once across each hook and its body combined. Keep the source pronouns and avoid invented personal experiences. Write five distinct openings with tailored bodies. Curiosity opens a gap resolved by the body. Specifics leads with a real number or concrete detail. Personal uses the author's perspective. Question opens with a genuine question. Direct leads with the point. Improved is a separate conservative edit addressing the supplied tips. Keep each version concise, preserve source facts and the draft's intent. Do not repeat the hook in the body. Respect voice preferences; samples are for style only. No performance predictions. "+rules;
 
@@ -20,7 +21,7 @@ export async function POST(req:Request) {
   const voice=readVoice(user.voiceSamples);
   const tips=contentScore(source,draft).metrics.filter(m=>m.points<20).map(m=>m.tip);
   try {
-    const payload=JSON.stringify({source,draft,voice,tips});
+    const payload=JSON.stringify({source,draft,voice,tips,business:(await profileOf(user.id))?.profile});
     const raw=await generate(system,payload,{temperature:0.4,maxTokens:4800});
     const options=parseOptions(raw,source,draft,voice.profile);
     if (!options.some(o=>o.angle==="Improved")) {

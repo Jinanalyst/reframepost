@@ -9,6 +9,7 @@ export default function Privacy() {
 
       <h2>What we collect</h2>
       <ul>
+        <li><b>Growth tools:</b> We store business profiles, missions, tracked destinations and events. We may use a daily keyed digest of network address and browser information for per-link estimates. We hash pseudonymous website visitor IDs. AI providers may process business context, selected posts and aggregate performance to generate recommendations.</li>
         <li><b>Account data:</b> your email address and name, received from Google when you sign in, or the email you give at checkout.</li>
         <li><b>Content you give us:</b> tweets you paste, optional voice samples and saved writing preferences, and the LinkedIn posts we generate, you edit, schedule or publish.</li>
         <li><b>LinkedIn connection:</b> when you connect LinkedIn we receive your LinkedIn member ID and an access token. The token is stored encrypted (AES-256-GCM).</li>

@@ -38,13 +38,13 @@ export default function Onboarding({ initialStep, linkedinConnected, xConnected,
   async function save() {
     setBusy(true);
     const r = await fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slots: { days, time }, timezone: tz, voiceSamples: tweet.trim() ? [tweet.trim()] : undefined }) });
-    if (r.ok) router.push("/dashboard"); else { setBusy(false); setMsg("Couldn't save your schedule."); }
+    if (r.ok) router.push("/growth"); else { setBusy(false); setMsg("Couldn't save your schedule."); }
   }
   const bar = (n: number) => <div className={`h-1 rounded-full ${step >= n ? "bg-ink" : "bg-black/10"}`} />;
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <div className="flex items-center justify-between"><Logo /><button onClick={() => router.push("/dashboard")} className="text-sm text-muted">Skip for now</button></div>
+      <div className="flex items-center justify-between"><Logo /><button onClick={() => router.push("/growth")} className="text-sm text-muted">Skip for now</button></div>
       <div className="mt-8 grid grid-cols-3 gap-3 text-sm font-semibold text-muted">
         {["1. Try it", "2. Connect", "3. Schedule"].map((l, i) => <div key={l} className="space-y-3">{bar(i + 1)}<div className={step === i + 1 ? "text-ink" : ""}>{l}</div></div>)}
       </div>

@@ -5,8 +5,8 @@ import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
 import "./globals.css";
 
-const title = "Tweet to LinkedIn Post Converter (Free) — Reframe";
-const description = "Paste a tweet that already worked. Get five LinkedIn-ready versions in your voice, then schedule them. $49 once, no subscription.";
+const title = "Reframe — LinkedIn content strategy for founders";
+const description = "Turn tweets into LinkedIn content in your own voice. Track visits and signups, then plan your next week.";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://reframepost.site"),
   title, description,

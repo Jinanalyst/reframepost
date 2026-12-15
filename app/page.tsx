@@ -10,9 +10,10 @@ import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
 
-const perks = ["Unlimited AI rewrites, Hook Lab and post improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
+const perks = ["AI content planning, tracking links, analytics and weekly coaching", "Unlimited AI rewrites, Hook Lab and post improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 const faqGroups: [string, [string, string][]][] = [
   ["Before you buy", [
+    ["Does Reframe guarantee leads?", "No. Results depend on your audience and offer. Clicks and confirmed website events are measured separately."],
     ["Is there a daily AI limit?", "Lifetime members can generate drafts, regenerate, run Hook Lab and check hooks without a daily cap. Manual X syncs are separate and limited to three per day."],
     ["Is it a subscription?", "No. You pay once."],
     ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
@@ -55,27 +56,24 @@ export default function Home() {
         </nav>
         <div className="flex items-center gap-3 text-sm sm:gap-6">
           <Link href="/signup?login=1">Log in</Link>
-          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Get Reframe <span className="hidden sm:inline">· $49</span></Link>
+          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Start free</Link>
         </div>
       </header>
       <main>
         <section className="hero">
           <div>
-            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders who already post on X</div>
-            <h1>Sound like <br/>yourself. <br/>Even on <span className="text-brand">LinkedIn.</span></h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Turn your best tweets into LinkedIn posts in your own voice. Check the numbers, spot stock phrases and compare the wording before you approve.</p>
+            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders and solo business owners</div>
+            <h1>Turn your tweets into <span className="text-brand">business opportunities.</span></h1>
+            <p className="max-w-md text-lg leading-relaxed text-muted">Create LinkedIn content in your own voice. Track what brings potential customers. Improve your strategy every week.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a className="btn btn-blue btn-lg" href="#try">Get my free post →</a>
-              <a href="#voice" className="text-sm font-semibold hover:underline">See how it works ↓</a>
+              <a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a>
+              <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
             </div>
-            <p className="mt-4 text-xs text-muted">5 free drafts a day · No login · You approve every post</p>
+            <p className="mt-4 text-xs text-muted">Free with Google · Try 5 daily drafts without signing in</p>
           </div>
           <Example />
         </section>
-        <VoiceGuide />
-        <div className="border-y border-line bg-white"><Demo /></div>
-        <HookExample />
-        <SampleWeek />
+
         <section id="compare" className="mx-auto max-w-5xl px-5">
           <Head title="What does Reframe take off your plate?" />
           <div className="mt-6 divide-y divide-line border-y border-line">
@@ -88,12 +86,27 @@ export default function Home() {
             </div>)}
           </div>
         </section>
+        <SampleWeek />
+        <div className="border-y border-line bg-white"><Demo /></div>
+        <section className="mx-auto my-20 max-w-6xl px-6">
+        <Head eyebrow="From post to customer" title="What happens after someone clicks?" />
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {[
+         ["Business Profile","Describe your product, audience and the problem they want to solve. Choose one goal for your posts."],
+         ["AI Content Strategy","Turn past X posts into a weekly set of topics, hooks and formats. Pick a suggestion to draft in your voice."],
+         ["Performance Analytics","Compare clicks and recorded visits over 7, 30 or 90 days. Add impressions from LinkedIn manually."],
+         ["Conversion Tracking","Give each post a link. Record signups, trials and purchases manually or send events from your server."],
+         ["AI Growth Coach","Review tracked posts each week. With limited data, start with an experiment you can measure."],
+         ["30-Day Growth Plan","Set up your profile, publish, test a change and review conversions. Check off one mission each day."]
+        ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
+        </div></section>
+        <VoiceGuide /><HookExample />
         <section id="pricing" className="mx-auto mt-20 max-w-3xl px-5">
-          <div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
+          <div className="card mb-5 p-8"><h2 className="text-3xl">Free growth plan</h2><p className="my-4">Business Profile, weekly topic templates, 30 daily missions and up to five AI drafts per day.</p><Link className="btn" href="/signup">Start free →</Link></div><div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
             <h2 className="text-4xl">$49 for lifetime access</h2>
             <p className="mt-2 text-slate-300">One payment through Polar. No subscription.</p>
             <ul className="my-7 space-y-3 border-t border-white/20 pt-6 text-sm">{perks.map(x=><li key={x}><span className="mr-3 text-blue-300">✓</span>{x}</li>)}</ul>
-            <Link href="/signup" className="btn btn-blue btn-lg">Get Reframe for $49 →</Link>
+            <Link href="/signup?paywall=1" className="btn btn-blue btn-lg">Get Reframe for $49 →</Link>
           </div>
         </section>
 
@@ -115,7 +128,7 @@ export default function Home() {
       </section>
 
 
-        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="#try">Get my free post →</a></div>
+        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a></div>
       </main>
       <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-6 pt-10 pb-8 text-xs text-muted">
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">

@@ -1,5 +1,7 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import {objectives} from "@/lib/growth";
+import {makeLink} from "@/app/growth/actions";
 import HookLab from "./HookLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
 import Review from "./Review";
@@ -93,6 +95,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   const [out, setOut] = useState<Out | null>(null);
   const [tab, setTab] = useState<Format>("story");
   const [text, setText] = useState("");
+  const [objective,setObjective]=useState("");
   const [variation, setVariation] = useState(0);
   const [busy, setBusy] = useState<string>("");
   const [msg, setMsg] = useState<Msg>({ t: "" });
@@ -104,6 +107,18 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   const [syncMsg, setSyncMsg] = useState(x?.error ?? "");
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
+  useEffect(()=>{
+    if(!new URLSearchParams(location.search).has("strategy"))return;
+    const key="growthDraft:"+accountId;
+    const raw=sessionStorage.getItem(key);
+    if(!raw)return;
+    sessionStorage.removeItem(key);
+    const result=JSON.parse(raw);
+    setSrcTab("paste");setTweet(result.source);setSrc({text:result.source});
+    setTab(result.format);setText(result.text);setObjective(result.objective);
+    setOut({...result.outputs,[result.format]:result.text});baseline.current=result.outputs;
+    setFallback(result.fallback||[]);
+  },[accountId]);
   const [copied, setCopied] = useState(false);
 
   // A reframed tweet is marked used and drops out of its list on refresh: keep the picked one in its place so it stays "Selected".
@@ -121,7 +136,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
       if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     const r = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(source.tweetId ? { tweetId: source.tweetId, variation: v } : { tweet: source.text, variation: v }) });
+      body: JSON.stringify({objective:objective||undefined,...(source.tweetId ? { tweetId: source.tweetId, variation: v } : { tweet: source.text, variation: v })}) });
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
@@ -220,6 +235,11 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
 
   return (
     <div className="mt-7 flex flex-wrap items-start gap-6">
+      <label className="w-full text-sm font-semibold">Content objective
+        <select className="field mt-2" value={objective} onChange={e=>setObjective(e.target.value)}>
+          <option value="">Use business goal</option>{objectives.map(x=><option key={x}>{x}</option>)}
+        </select>
+      </label>
       <VoicePanel saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
@@ -374,6 +394,17 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
                 <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
+              <details className="my-4 text-sm"><summary className="cursor-pointer font-semibold text-brand">Add tracking link</summary>
+              <form className="mt-3 grid gap-2" action={async form=>{
+                const result=await makeLink(text,String(form.get("url")),String(form.get("campaign")));
+                if(!result.url)return setMsg({t:result.error||"Could not create link"});
+                const next=text+"\n\n"+result.url;
+                setText(next);setOut({...out,[tab]:next});setExpanded(true);
+              }}>
+              <input className="field" type="url" name="url" placeholder="Destination URL" required/>
+              <input className="field" name="campaign" defaultValue="linkedin" aria-label="UTM campaign" maxLength={80} required/>
+              <button className="btn" disabled={!!busy}>Generate &amp; insert URL</button>
+              </form></details>
               <Review source={src.text} text={text}/>
               <div id="draft-tools" className="scroll-mt-5">
                 {editing && <p className="mt-3 text-sm text-muted">Select Done to enable suggestions.</p>}
