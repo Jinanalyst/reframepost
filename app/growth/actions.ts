@@ -24,12 +24,15 @@ export async function save(form: FormData) {
     !/^[1-7]$/.test(profile["Weekly Posting Frequency"]) ||
     !z.url({ protocol: /^https$/ }).safeParse(profile["Website URL"]).success
   )
-    redirect("/growth?view=Settings&error=1");
+    return {
+      error: "Check each answer and make sure your website uses HTTPS.",
+    };
   await db
     .insert(profiles)
     .values({ userId, profile, completed: [], started: new Date() })
     .onDuplicateKeyUpdate({ set: { profile } });
-  redirect("/growth");
+  revalidatePath("/growth");
+  return { error: "" };
 }
 export async function complete(form: FormData) {
   const userId = await account();
@@ -68,15 +71,13 @@ export async function makeLink(title: string, url: string, campaign: string) {
   } catch {
     return { error: "Use an HTTPS URL on your Business Profile website." };
   }
-  await db
-    .insert(links)
-    .values({
-      id,
-      userId,
-      title: title.slice(0, 200),
-      destination: target,
-      created: new Date(),
-    });
+  await db.insert(links).values({
+    id,
+    userId,
+    title: title.slice(0, 200),
+    destination: target,
+    created: new Date(),
+  });
   return { url: tracking(id) };
 }
 export async function record(form: FormData) {
@@ -94,16 +95,14 @@ export async function record(form: FormData) {
     .min(0)
     .max(100000000)
     .parse(form.get("amount"));
-  await db
-    .insert(facts)
-    .values({
-      id: crypto.randomUUID(),
-      userId,
-      linkId,
-      kind,
-      amount,
-      at: new Date(),
-    });
+  await db.insert(facts).values({
+    id: crypto.randomUUID(),
+    userId,
+    linkId,
+    kind,
+    amount,
+    at: new Date(),
+  });
   revalidatePath("/growth");
 }
 export async function undo(form: FormData) {

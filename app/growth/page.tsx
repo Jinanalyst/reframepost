@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { currentUser, hasAccess } from "@/lib/session";
-import { fields, missions, goals, periodRows, stats, week } from "@/lib/growth";
+import { missions, periodRows, stats, week } from "@/lib/growth";
 import { profileOf, records } from "@/lib/growth-db";
-import { complete, save } from "./actions";
+import ProfileSteps from "./ProfileSteps";
+import { complete } from "./actions";
 import Logo from "@/components/Logo";
 import Strategy, { weekly } from "./Strategy";
 import Links from "./Links";
@@ -30,7 +31,6 @@ export default async function Growth({
     view?: string;
     days?: string;
     next?: string;
-    error?: string;
   }>;
 }) {
   const user = await currentUser();
@@ -42,6 +42,39 @@ export default async function Growth({
     p = row?.profile;
   const view =
     p && nav.includes(q.view || "") ? q.view! : p ? "Overview" : "Settings";
+  if (view === "Settings")
+    return (
+      <>
+        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5">
+          <Logo href={p ? "/growth" : "/"} />
+          <div className="flex items-center gap-4 text-sm">
+            {p ? (
+              <a className="font-medium text-brand" href="/growth">
+                Close
+              </a>
+            ) : paid ? (
+              <a className="text-brand" href="/dashboard">
+                Open editor
+              </a>
+            ) : null}
+            <form action={logOut}>
+              <button className="cursor-pointer text-muted">Log out</button>
+            </form>
+          </div>
+        </header>
+        <main>
+          <ProfileSteps initial={p} />
+        </main>
+        <footer className="pb-8 text-center text-sm">
+          <a
+            className="text-brand"
+            href={paid ? "/dashboard/billing" : "/paywall"}
+          >
+            {paid ? "Account & connections" : "Lifetime features & pricing"} →
+          </a>
+        </footer>
+      </>
+    );
   const paths: Record<string, string> = {
     Create: paid ? "/dashboard" : "/#try",
     Calendar: paid ? "/dashboard/queue" : "/paywall",
@@ -145,9 +178,7 @@ export default async function Growth({
               {p?.["Business Name"] || "Welcome to Reframe"} ·{" "}
               {paid ? "Lifetime" : "Free plan"}
             </div>
-            <h1 className="mt-2 text-4xl">
-              {view === "Settings" ? "Business Profile" : view}
-            </h1>
+            <h1 className="mt-2 text-4xl">{view}</h1>
           </div>
           {["Analytics", "Overview", "Conversions"].includes(view) && (
             <div className="flex rounded-full border border-line bg-white p-1">
@@ -166,66 +197,6 @@ export default async function Growth({
             </div>
           )}
         </header>
-        {view === "Settings" && (
-          <>
-            <p>
-              Set the audience and goal for your drafts. Use public business
-              details only. AI providers may process these fields.
-            </p>
-            {q.error && (
-              <p role="alert">
-                Check your fields and use a valid HTTPS website.
-              </p>
-            )}
-            <form action={save} className="card grid gap-5 p-6 sm:grid-cols-2">
-              {fields.map((name, i) => {
-                const options =
-                  i === 7
-                    ? goals
-                    : i === 9
-                      ? ["1", "2", "3", "4", "5", "6", "7"]
-                      : null;
-                const props = {
-                  name,
-                  required: true,
-                  className: "field mt-2",
-                  defaultValue: p?.[name] ?? (i === 9 ? "3" : ""),
-                };
-                return (
-                  <label className="text-sm font-medium" key={name}>
-                    {name}
-                    {options ? (
-                      <select {...props}>
-                        {options.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
-                    ) : [3, 4, 5, 6].includes(i) ? (
-                      <textarea {...props} maxLength={500} />
-                    ) : (
-                      <input
-                        {...props}
-                        type={i === 1 ? "url" : "text"}
-                        pattern={i === 1 ? "https://.+" : undefined}
-                        maxLength={500}
-                      />
-                    )}
-                  </label>
-                );
-              })}
-              <button className="btn btn-blue">Save Business Profile →</button>
-            </form>
-            <a
-              className="text-brand"
-              href={paid ? "/dashboard/billing" : "/paywall"}
-            >
-              {paid
-                ? "Manage connections and billing"
-                : "Lifetime features & pricing"}{" "}
-              →
-            </a>
-          </>
-        )}
         {p && view === "Content Strategy" && (
           <Strategy
             id={id}
