@@ -8,6 +8,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        database: ["mysql:8.0", "mariadb:10.6"]
+    services:
+      db:
+        image: ${{ matrix.database }}
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: marketer_test
+        ports: ["33306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,3 +35,13 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - name: Verify migration and public tracking endpoints
+        env:
+          DATABASE_URL: mysql://root:ci-only@127.0.0.1:33306/marketer_test
+          GROWTH_SECRET: isolated-ci-tracking
+          AUTH_SECRET: isolated-ci-auth
+          AUTH_TRUST_HOST: "true"
+        run: |
+          npm start &
+          curl --retry 15 --retry-delay 1 --retry-connrefused -sS http://127.0.0.1:3000/ -o /dev/null
+          node tests/marketer-smoke.mjs
