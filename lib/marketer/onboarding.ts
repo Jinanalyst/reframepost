@@ -8,12 +8,19 @@ const steps = [
   ["Check conversions", "Check signups, trials and purchases against visits.", "analytics?view=Conversions", 23],
   ["Review your first week", "Choose one change to test next week.", "analytics?view=Growth%20Coach", 28],
 ] as const;
+const practice = [
+  ["Write about one customer problem", "Pick a weekly template and add a real example.", "strategy", 0],
+  ["Answer a customer question", "Draft an answer that teaches one practical step.", "studio", 0],
+  ["Compare two posts", "Review your results and choose one change for your next hook.", "analytics", 0],
+  ["Share a product lesson", "Describe a decision and its outcome without inventing results.", "studio", 0],
+  ["Review your call to action", "Make the next step clear and specific.", "profile", 0],
+  ["Try a different format", "Turn a recent story into a short checklist.", "studio", 0],
+  ["Choose next week’s topics", "Pick a topic for each audience need.", "strategy", 0],
+] as const;
 export function fixedTask(start: string, day: string, paid: boolean, completed: number[] = []) {
   const index = Math.round((Date.parse(day) - Date.parse(start)) / 86400000);
   if (!Number.isInteger(index) || index < 0 || (paid && index >= steps.length)) return null;
-  const [title, action, target, legacy] = steps[index] ?? [
-    "Write about one customer problem", "Pick a weekly template and add a real example.", "strategy", 0
-  ];
+  const [title, action, target, legacy] = steps[index] ?? practice[(index - steps.length) % practice.length];
   const external = !paid && index >= 2 && index <= 5;
   return {
     title,
