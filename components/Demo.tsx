@@ -67,7 +67,7 @@ export default function Demo(){
         {!used && <button className="btn ml-2" onClick={()=>{setPost(null);setMessage("");}}>Write another</button>}
         <Review source={post.source} text={post.text}/>
         <Score source={post.source} text={post.text}/>
-        <a className="mt-3 inline-block text-sm font-semibold text-brand" href={unlimited?"/dashboard/hook-lab":"#hook-lab"}>{unlimited?"Open Hook Lab →":"Try the Hook Lab example →"}</a>
+        <a className="mt-3 inline-block text-sm font-semibold text-brand" href={unlimited?"/dashboard/hook-lab":"/#hook-lab"}>{unlimited?"Open Hook Lab →":"Try the Hook Lab example →"}</a>
       </>}
       <p className="mt-2 text-sm" role="status">{message}</p>
       {!unlimited && remaining!==null && <p className="mt-3 text-center text-sm font-medium text-brand" aria-live="polite">
