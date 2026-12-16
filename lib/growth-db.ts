@@ -1,5 +1,5 @@
 import { db, schema } from "./db";
-import { and, eq, gte, desc } from "drizzle-orm";
+import { and, eq, isNull, gte, desc } from "drizzle-orm";
 import { createHmac } from "node:crypto";
 import { SITE } from "./site";
 export const {
@@ -49,4 +49,11 @@ export async function records(id: string, days: number) {
       .orderBy(desc(links.created)),
   ]);
   return { posts: posts.map((p) => ({ ...p, at: p.posted! })), events, urls };
+}
+
+export async function attachLinks(tx: Parameters<Parameters<typeof db.transaction>[0]>[0],userId:string,draftId:string,text:string){
+  for(const match of text.matchAll(/\/r\/([0-9a-f-]{36})/g)){
+    if(text.includes(tracking(match[1]))) await tx.update(links).set({draftId})
+      .where(and(eq(links.userId,userId),eq(links.id,match[1]),isNull(links.draftId)));
+  }
 }

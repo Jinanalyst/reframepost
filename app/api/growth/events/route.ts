@@ -10,12 +10,14 @@ const schema = z
     event: z.enum(events),
     eventId: z.uuid(),
     visitorId: z.uuid(),
+    // Purchases only: what was paid, in cents (e.g. 4900 = $49). Shown as revenue in Analytics.
+    value: z.number().int().min(0).max(100_000_000).optional(),
   })
   .strict();
 export async function POST(req: Request) {
   const data = schema.safeParse(await req.json().catch(() => null));
   if (!data.success) return new Response(null, { status: 400 });
-  const { link, event, eventId, visitorId } = data.data;
+  const { link, event, eventId, visitorId, value } = data.data;
   const key = req.headers.get("Authorization") || "";
   if (
     !/^Bearer [a-f0-9]{64}$/.test(key) ||
@@ -39,6 +41,7 @@ export async function POST(req: Request) {
       amount: 1,
       visitor: digest("visitor", url.userId, visitorId),
       at: new Date(),
+      value: event === "Purchase" ? value ?? null : null,
     })
     .onDuplicateKeyUpdate({ set: { id } });
   return new Response(null, { status: 204 });

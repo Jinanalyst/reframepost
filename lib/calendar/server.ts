@@ -114,7 +114,7 @@ class Gone extends Error {}
  * The "Confirm schedule" click: approves this exact draft and puts it on the calendar. The only path that sets approval here.
  * A draft has at most one calendar row (unique draft_id), so a double click can't schedule it twice.
  */
-export async function schedule(userId: string, tz: string, draftId: string, mode: PublishMode, local: string) {
+export async function schedule(userId: string, tz: string, draftId: string, mode: PublishMode, local: string, reviewedText?: string) {
   const d = (await db.select().from(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))).limit(1))[0];
   if (!d || !postText(d).trim()) throw new CalendarError("Draft not found.", 404);
   const at = await checkWhen(userId, tz, local, mode);
@@ -131,6 +131,10 @@ export async function schedule(userId: string, tz: string, draftId: string, mode
         if (!affected(r)) throw new Gone();
       } else {
         await tx.insert(sp).values({ id, draftId, userId, channel: "linkedin", mode, scheduledAt: at });
+      }
+      if (reviewedText !== undefined) {
+        const [current] = await tx.select().from(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))).for("update");
+        if (!current || postText(current).trim() !== reviewedText) throw new Gone();
       }
       await tx.update(drafts).set({ status: "scheduled", approvedAt: new Date() }).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId)));
     });

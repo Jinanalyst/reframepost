@@ -256,7 +256,8 @@ export const growthLinks=mysqlTable("growth_links",{
 export const growthEvents=mysqlTable("growth_events",{
  id:varchar("id",{length:64}).primaryKey(),userId:varchar("user_id",{length:36}).notNull(),
  linkId:varchar("link_id",{length:36}).notNull(),kind:varchar("kind",{length:32}).notNull(),
- amount:int("amount").notNull(),visitor:varchar("visitor",{length:64}),at:utc("at_time").notNull()
+ amount:int("amount").notNull(),visitor:varchar("visitor",{length:64}),at:utc("at_time").notNull(),
+ value:int("value_cents"), // purchase value in cents, from a server event; null = not sent
 },t=>[index("growth_period").on(t.userId,t.at)]);
 export const growthReports=mysqlTable("growth_reports",{
  key:varchar("cache_key",{length:120}).primaryKey(),content:json("content").$type<string[]>().notNull()
