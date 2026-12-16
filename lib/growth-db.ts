@@ -3,14 +3,26 @@ import { and, eq, gte, desc } from "drizzle-orm";
 import { createHmac } from "node:crypto";
 import { SITE } from "./site";
 export const {
-  growthProfiles: profiles,
+  marketerProfiles: profiles,
   growthEvents: facts,
   growthLinks: links,
   growthReports: reports,
   drafts,
 } = schema;
-export const profileOf = async (id: string) =>
-  (await db.select().from(profiles).where(eq(profiles.userId, id)).limit(1))[0];
+export async function profileOf(id: string) {
+  const [p] = await db.select().from(profiles).where(eq(profiles.userId, id)).limit(1);
+  if (!p) return;
+  // Compatibility shape for weekly templates and the original rewrite API.
+  const profile: import("./growth").Profile = {
+    "Business Name": p.businessName, "Website URL": p.website,
+    Industry: p.industry || "your industry", "Product Description": p.description,
+    "Target Audience": p.audience, "Customer Pain Points": p.painPoints || p.description,
+    "Main Competitors": p.competitors, "Main Business Goal": p.goals,
+    "Call to Action": p.callToAction || "Ask a question",
+    "Weekly Posting Frequency": p.weeklyFrequency || "3",
+  };
+  return { profile };
+}
 export const tracking = (id: string) =>
   (process.env.NEXT_PUBLIC_SITE_URL || SITE).replace(/\/$/, "") + "/r/" + id;
 export function digest(...parts: string[]) {
