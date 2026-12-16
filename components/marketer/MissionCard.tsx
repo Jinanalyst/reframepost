@@ -77,9 +77,10 @@ export default function MissionCard({ t, onStatus, onAsk }: { t: Task; onStatus:
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
             <p className="min-w-0 flex-1 basis-64 text-[15px]"><b>Suggested action</b> <span className="text-[#4A4F57]">· {t.action}</span></p>
             {busy && <Spinner label="Writing…" />}
-            {!closed && <button className="text-sm text-muted hover:text-ink" onClick={() => onStatus(t.id, "skipped")}>Skip</button>}
+            {!closed && t.source !== "fixed" && <button className="text-sm text-muted hover:text-ink" onClick={() => onStatus(t.id, "skipped")}>Skip</button>}
             {skipped && <button className="text-sm text-muted hover:text-ink" onClick={() => onStatus(t.id, "todo")}>Undo skip</button>}
-            {!closed && !draft && replyTo === null && (
+            {t.source === "fixed" && <a className="btn btn-dark" href={"/dashboard/marketer/" + (t.queries?.[0] || "profile")}>Open →</a>}
+            {t.source !== "fixed" && !closed && !draft && replyTo === null && (
               <button className="btn btn-dark btn-lg !px-6 !py-3" disabled={busy} onClick={act}>{t.actionKind === "research" && showQueries ? "Hide searches" : ACTION_LABEL[t.actionKind] ?? "Start"}</button>
             )}
           </div>
