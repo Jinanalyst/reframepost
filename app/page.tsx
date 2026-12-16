@@ -100,8 +100,8 @@ export default function Home() {
         <section className="hero">
           <div>
             <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>A customer acquisition system for solo founders</div>
-            <h1>Turn content into <span className="text-brand">customers.</span></h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Reframe isn’t just another AI writing tool. It starts with your business, plans LinkedIn posts in your voice, then shows which posts bring visits, signups and sales.</p>
+            <h1>Turn Content into <span className="text-brand">Customers.</span></h1>
+            <p className="max-w-md text-lg leading-relaxed text-muted">Content shouldn’t just be posts. Reframe isn’t an AI writing tool: it’s a customer acquisition system. It starts with your business, plans and publishes your LinkedIn posts, then tracks the visits, signups and sales they bring.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a>
               <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
@@ -112,7 +112,7 @@ export default function Home() {
         </section>
 
         <section id="compare" className="mx-auto max-w-5xl px-5">
-          <Head title="What does Reframe take off your plate?" />
+          <Head title="Posting isn’t the goal. Customers are." />
           <div className="mt-6 divide-y divide-line border-y border-line">
             {[
               ["“What should I post?”", "Start from your business profile and the tweets people already responded to. Reframe turns them into a weekly plan of topics, hooks and formats."],
@@ -126,15 +126,15 @@ export default function Home() {
         <SampleWeek />
         <div className="border-y border-line bg-white"><Demo /></div>
         <section className="mx-auto my-20 max-w-6xl px-6">
-        <Head eyebrow="The growth system" title="From a post to a paying customer" sub="Plan, publish, track and review every week. Your tracked results shape next week’s plan." />
+        <Head eyebrow="The growth system" title="Five steps from a post to a paying customer" sub="Results from each cycle go back into your next strategy, so the loop gets sharper every week." />
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[
-         ["Business Profile","Describe your product, audience and the problem they want to solve. Choose one goal for your posts."],
-         ["AI Content Strategy","Turn past X posts into a weekly set of topics, hooks and formats. Pick a suggestion to draft in your voice."],
-         ["Performance Analytics","Compare clicks and recorded visits over 7, 30 or 90 days. Add impressions from LinkedIn manually."],
-         ["Conversion Tracking","Give each post a link. Record signups, trials and purchases manually or send events from your server."],
-         ["Weekly Growth Coach","See which tracked post won and get two experiments to test next week. With limited data, start with one you can measure."],
-         ["30-Day Growth Plan","Set up your profile, publish, test a change and review conversions. Check off one mission each day."]
+         ["Business Analysis","Describe your product, audience, customer pain points and competitors in a short Business Profile. Choose one business goal."],
+         ["Content Strategy","Get a weekly plan of topics, hooks, formats and CTAs that address your customers’ problems, built from your profile and best X posts."],
+         ["Distribution","Draft each post in your Voice DNA. You approve it, and Reframe publishes it to LinkedIn through the official API."],
+         ["Customer Acquisition","Each post gets a tracking link to your product page. Track clicks, visits, signups, inquiries and purchases per post."],
+         ["Optimization","Weekly coaching shows which tracked post won over 7, 30 or 90 days and suggests two experiments for next week."],
+         ["Repeat the loop","Your tracked numbers feed next week’s plan. The 30-day growth plan gives you one mission a day to keep it going."]
         ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
         </div></section>
         <VoiceGuide /><HookExample />
