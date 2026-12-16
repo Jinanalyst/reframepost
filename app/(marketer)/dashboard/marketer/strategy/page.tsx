@@ -14,7 +14,7 @@ export default async function StrategyPage({searchParams}: {searchParams: Promis
     const row = await profileOf(u.id);
     if (!row) redirect("/dashboard/marketer/profile");
     return <main className="grid max-w-4xl gap-5 p-8"><h1 className="text-3xl">Strategy</h1>
-      <Templates id={u.id} p={row.profile} next={(await searchParams).next === "1"} />
+      <Templates p={row.profile} next={(await searchParams).next === "1"} />
     </main>;
   }
   if (!profileReady(await getProfile(u.id))) redirect("/dashboard/marketer/profile");
