@@ -2,8 +2,8 @@
 import { db } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { currentUser, hasAccess } from "@/lib/session";
-import { profiles, profileOf, links, facts, tracking } from "@/lib/growth-db";
-import { fields, goals, manual, destination, type Profile } from "@/lib/growth";
+import { profileOf, links, facts, tracking } from "@/lib/growth-db";
+import { manual, destination } from "@/lib/growth";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -13,50 +13,10 @@ async function account(paid = false) {
   if (paid && !hasAccess(user)) redirect("/paywall");
   return user.id;
 }
-export async function save(form: FormData) {
-  const userId = await account();
-  const profile = Object.fromEntries(
-    fields.map((k) => [k, String(form.get(k) || "").trim()]),
-  ) as Profile;
-  if (
-    fields.some((k) => !profile[k] || profile[k].length > 500) ||
-    !z.enum(goals).safeParse(profile["Main Business Goal"]).success ||
-    !/^[1-7]$/.test(profile["Weekly Posting Frequency"]) ||
-    !z.url({ protocol: /^https$/ }).safeParse(profile["Website URL"]).success
-  )
-    return {
-      error: "Check each answer and make sure your website uses HTTPS.",
-    };
-  await db
-    .insert(profiles)
-    .values({ userId, profile, completed: [], started: new Date() })
-    .onDuplicateKeyUpdate({ set: { profile } });
-  revalidatePath("/growth");
-  return { error: "" };
-}
-export async function complete(form: FormData) {
-  const userId = await account();
-  const day = z.coerce.number().int().min(1).max(30).parse(form.get("day"));
-  await db.transaction(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(profiles)
-      .where(eq(profiles.userId, userId))
-      .for("update");
-    const completed = row.completed.includes(day)
-      ? row.completed.filter((n) => n !== day)
-      : [...row.completed, day];
-    await tx
-      .update(profiles)
-      .set({ completed })
-      .where(eq(profiles.userId, userId));
-  });
-  revalidatePath("/growth");
-}
 export async function makeLink(title: string, url: string, campaign: string) {
   const userId = await account(true);
   const profile = (await profileOf(userId))?.profile;
-  if (!profile) return { error: "Save a Business Profile in Overview first." };
+  if (!profile) return { error: "Save a Business Profile in Profile first." };
   if (
     !title.trim() ||
     url.length > 2000 ||
@@ -103,11 +63,11 @@ export async function record(form: FormData) {
     amount,
     at: new Date(),
   });
-  revalidatePath("/growth");
+  revalidatePath("/dashboard/marketer/analytics");
 }
 export async function undo(form: FormData) {
   const userId = await account(true);
   const id = z.uuid().parse(form.get("id"));
   await db.delete(facts).where(and(eq(facts.userId, userId), eq(facts.id, id)));
-  revalidatePath("/growth");
+  revalidatePath("/dashboard/marketer/analytics");
 }
