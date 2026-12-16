@@ -76,7 +76,7 @@ export default function Demo(){
       {used && <div className="mt-4">
         {!post && <p className="mb-3">Today’s free drafts have been used. Come back tomorrow or upgrade for unlimited drafts.</p>}
         <p className="text-sm text-muted">Save your voice, compare five formats and schedule approved posts.</p>
-        <Link className="btn btn-dark mt-3" href="/signup">Get lifetime access · $49</Link>
+        <Link className="btn btn-dark mt-3" href="/signup">Get lifetime access · $100</Link>
       </div>}
     </div>
   </section>;

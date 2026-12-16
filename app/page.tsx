@@ -19,7 +19,7 @@ const faqGroups: [string, [string, string][]][] = [
     ["Is there a daily AI limit?", "Lifetime members can generate drafts, regenerate, run Hook Lab and check hooks without a daily cap. Manual X syncs are separate and limited to three per day."],
     ["Is it a subscription?", "No. You pay once."],
     ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
-    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for up to five full drafts a day for free. No login needed."],
+    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for up to five full drafts a day. No login needed."],
   ]],
   ["Setup & safety", [
     ["Will it post without asking me?", "No. You approve every post before it's scheduled."],
@@ -63,8 +63,7 @@ const structuredData = {
       "@type": "SoftwareApplication", name: "Reframe", url: SITE, publisher,
       description: summary, applicationCategory: "BusinessApplication", operatingSystem: "Web",
       offers: [
-        { "@type": "Offer", name: "Free growth plan", price: 0, priceCurrency: "USD" },
-        { "@type": "Offer", name: "Lifetime access", price: 49, priceCurrency: "USD" },
+        { "@type": "Offer", name: "Lifetime access", price: 100, priceCurrency: "USD" },
       ],
     },
     {
@@ -85,7 +84,7 @@ export default function Home() {
         <Logo />
         <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
           <a href="#voice">Voice DNA</a>
-          <a href="#try">Free demo</a>
+          <a href="#try">Demo</a>
           <a href="#hook-lab">Hook Lab</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
@@ -93,7 +92,7 @@ export default function Home() {
         </nav>
         <div className="flex items-center gap-3 text-sm sm:gap-6">
           <Link href="/signup?login=1">Log in</Link>
-          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Start free</Link>
+          <Link href="/signup?paywall=1" className="btn btn-dark !px-3 sm:!px-5">Get Reframe</Link>
         </div>
       </header>
       <main>
@@ -103,10 +102,10 @@ export default function Home() {
             <h1>Turn Content into <span className="text-brand">Customers.</span></h1>
             <p className="max-w-md text-lg leading-relaxed text-muted">Content shouldn’t just be posts. Reframe isn’t an AI writing tool: it’s a customer acquisition system. It starts with your business, plans and publishes your LinkedIn posts, then tracks the visits, signups and sales they bring.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a>
+              <a className="btn btn-blue btn-lg" href="/signup?paywall=1">Get Reframe for $100</a>
               <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
             </div>
-            <p className="mt-4 text-xs text-muted">Free with Google · Try 5 daily drafts without signing in</p>
+            <p className="mt-4 text-xs text-muted">One payment · Lifetime access · 30-day refund</p>
           </div>
           <Example />
         </section>
@@ -139,11 +138,11 @@ export default function Home() {
         </div></section>
         <VoiceGuide /><HookExample />
         <section id="pricing" className="mx-auto mt-20 max-w-3xl px-5">
-          <div className="card mb-5 p-8"><h2 className="text-3xl">Free growth plan</h2><p className="my-4">Business Profile, weekly topic templates, 30 daily missions and up to five AI drafts per day.</p><Link className="btn" href="/signup">Start free →</Link></div><div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
-            <h2 className="text-4xl">$49 for lifetime access</h2>
+          <div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
+            <h2 className="text-4xl">$100 for lifetime access</h2>
             <p className="mt-2 text-slate-300">One payment through Polar. No subscription.</p>
             <ul className="my-7 space-y-3 border-t border-white/20 pt-6 text-sm">{perks.map(x=><li key={x}><span className="mr-3 text-blue-300">✓</span>{x}</li>)}</ul>
-            <Link href="/signup?paywall=1" className="btn btn-blue btn-lg">Get Reframe for $49 →</Link>
+            <Link href="/signup?paywall=1" className="btn btn-blue btn-lg">Get Reframe for $100 →</Link>
           </div>
         </section>
 
@@ -165,7 +164,7 @@ export default function Home() {
       </section>
 
 
-        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a></div>
+        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="/signup?paywall=1">Get Reframe for $100</a></div>
       </main>
       <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-6 pt-10 pb-8 text-xs text-muted">
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
