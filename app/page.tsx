@@ -43,7 +43,9 @@ function Head({ eyebrow, title, sub, center = false }: { eyebrow?: string; title
 }
 
 
-export const metadata = { alternates: { canonical: "/" } };
+const title = "Reframe — Turn content into customers";
+const description = "A customer acquisition system for solo founders. Plan LinkedIn content from your business profile, publish in your voice and track which posts bring visits, signups and sales.";
+export const metadata = { title, description, alternates: { canonical: "/" }, openGraph: { title, description, type: "website", siteName: "Reframe" }, twitter: { card: "summary_large_image", title, description } };
 
 const publisher = { "@id": SITE + "/#organization" };
 const structuredData = {
@@ -52,7 +54,7 @@ const structuredData = {
     {
       ...publisher, "@type": "Organization", name: "Chain Labs", legalName: COMPANY,
       alternateName: "체인랩스", url: SITE, email: SUPPORT_EMAIL,
-      description: "Chain Labs operates Reframe, a LinkedIn content planning tool for founders.",
+      description: "Chain Labs operates Reframe, a customer acquisition system for solo founders.",
       founder: { "@type": "Person", name: "@chainlabstory", sameAs: [FOUNDER_X] },
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, url: SITE + "/contact" },
     },
@@ -97,9 +99,9 @@ export default function Home() {
       <main>
         <section className="hero">
           <div>
-            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders and solo business owners</div>
-            <h1>Turn your tweets into <span className="text-brand">business opportunities.</span></h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Create LinkedIn content in your own voice. Track what brings potential customers. Improve your strategy every week.</p>
+            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>A customer acquisition system for solo founders</div>
+            <h1>Turn content into <span className="text-brand">customers.</span></h1>
+            <p className="max-w-md text-lg leading-relaxed text-muted">Reframe isn’t just another AI writing tool. It starts with your business, plans LinkedIn posts in your voice, then shows which posts bring visits, signups and sales.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a>
               <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
@@ -113,9 +115,9 @@ export default function Home() {
           <Head title="What does Reframe take off your plate?" />
           <div className="mt-6 divide-y divide-line border-y border-line">
             {[
-              ["“What should I post?”", "Start with the tweets people already responded to. Reframe ranks them for you."],
+              ["“What should I post?”", "Start from your business profile and the tweets people already responded to. Reframe turns them into a weekly plan of topics, hooks and formats."],
               ["“It doesn’t sound like me.”", "Use Voice DNA to set your tone from recent tweets. Reframe can remember repeated edits with your permission."],
-              ["“I’ll forget to post.”", "Approve each post ahead of time. Reframe publishes through LinkedIn’s official API, even when you’re away."],
+              ["“Are my posts bringing customers?”", "Give each post a tracking link. See clicks, visits, signups and purchases per post, then get weekly coaching on what to test next."],
             ].map(([q,a])=><div key={q} className="grid gap-2 py-5 sm:grid-cols-[2fr_3fr]">
               <h3 className="text-lg">{q}</h3><p className="text-sm leading-relaxed text-muted">{a}</p>
             </div>)}
@@ -124,14 +126,14 @@ export default function Home() {
         <SampleWeek />
         <div className="border-y border-line bg-white"><Demo /></div>
         <section className="mx-auto my-20 max-w-6xl px-6">
-        <Head eyebrow="From post to customer" title="What happens after someone clicks?" />
+        <Head eyebrow="The growth system" title="From a post to a paying customer" sub="Plan, publish, track and review every week. Your tracked results shape next week’s plan." />
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[
          ["Business Profile","Describe your product, audience and the problem they want to solve. Choose one goal for your posts."],
          ["AI Content Strategy","Turn past X posts into a weekly set of topics, hooks and formats. Pick a suggestion to draft in your voice."],
          ["Performance Analytics","Compare clicks and recorded visits over 7, 30 or 90 days. Add impressions from LinkedIn manually."],
          ["Conversion Tracking","Give each post a link. Record signups, trials and purchases manually or send events from your server."],
-         ["AI Growth Coach","Review tracked posts each week. With limited data, start with an experiment you can measure."],
+         ["Weekly Growth Coach","See which tracked post won and get two experiments to test next week. With limited data, start with one you can measure."],
          ["30-Day Growth Plan","Set up your profile, publish, test a change and review conversions. Check off one mission each day."]
         ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
         </div></section>
@@ -169,7 +171,7 @@ export default function Home() {
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
           <div>
             <Logo />
-            <p className="mt-3 max-w-[14rem]">Turn your best tweets into LinkedIn posts.</p>
+            <p className="mt-3 max-w-[14rem]">Turn content into customers.</p>
           </div>
           <div className="space-y-2">
             <div className="font-semibold text-ink">Product</div>
