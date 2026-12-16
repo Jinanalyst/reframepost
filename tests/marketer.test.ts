@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  channelName, contentIssues, costUsd, dedupeKey, limitMessage, parseChat, parseDraft, parseStrategy, parseTasks, profileReady,
+  channelName, contentIssues, draftChecks, costUsd, dedupeKey, limitMessage, parseChat, parseDraft, parseStrategy, parseTasks, profileReady,
   similarTask, toTask, uniqueTasks, EMPTY_PROFILE,
 } from "../lib/marketer/core.ts";
 import { marketerLimits, pricesFor } from "../lib/marketer/config.ts";
