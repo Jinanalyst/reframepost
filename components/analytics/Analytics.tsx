@@ -1,4 +1,5 @@
 "use client";
+import Evidence from "./Evidence";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -56,7 +57,7 @@ function ImpressionsCell({ row, onSaved }: { row: ContentRow; onSaved: () => voi
   );
 }
 
-export default function Analytics() {
+export default function Analytics({ userId }: { userId: string }) {
   const [range, setRange] = useState<RangeDays>(30);
   const [data, setData] = useState<Report | null>(null);
   const [err, setErr] = useState("");
@@ -137,6 +138,7 @@ export default function Analytics() {
 
       {data && t && f && (
         <>
+          <Evidence data={data} userId={userId} stale={!!err} />
           {empty && (
             <div className="mt-5 rounded-2xl border border-brand/20 bg-[#EEF5FC] px-5 py-4 text-sm text-ink">
               <b>No events yet in this range.</b>{" "}
