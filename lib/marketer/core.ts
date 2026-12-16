@@ -214,7 +214,8 @@ export type Check = { ok: boolean; text: string; blocking?: boolean };
 export function draftChecks(text: string, channel: string, kind: ContentKind, facts: string): Check[] {
   const len = [...text].length;
   const max = channel === "X" && kind !== "thread" ? 280 : channel === "LinkedIn" ? 3000 : 0;
-  const nums = unsupportedNumbers(text, facts);
+  // Tracking UUIDs are identifiers, not claims about the business.
+  const nums = unsupportedNumbers(text.replace(/\/r\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, ""), facts);
   const lower = text.toLowerCase();
   const cliches = CLICHES.filter((c) => lower.includes(c));
   const tags = (text.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length;
