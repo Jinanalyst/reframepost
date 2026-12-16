@@ -15,7 +15,15 @@ try {
       plan VARCHAR(20), paid_at DATETIME, polar_order_id VARCHAR(64), voice_samples JSON, slots JSON, timezone VARCHAR(64), created_at DATETIME);
     INSERT INTO users (id,email,role,plan,timezone) VALUES ('free','free@example.com','user',NULL,'UTC'),('paid','paid@example.com','user','lifetime','UTC');
     CREATE TABLE tweets (user_id VARCHAR(36));
-    CREATE TABLE drafts (id VARCHAR(36), user_id VARCHAR(36), hook TEXT, source_text TEXT, format VARCHAR(10), status VARCHAR(20), posted_at DATETIME);
+    CREATE TABLE drafts (id VARCHAR(36), user_id VARCHAR(36), hook TEXT, source_text TEXT, format VARCHAR(10), status VARCHAR(20), posted_at DATETIME,
+      tweet_id VARCHAR(32), body TEXT, approved_at DATETIME, source_url TEXT, outputs JSON, final_text TEXT,
+      scheduled_at DATETIME, attempts INT, error VARCHAR(255), linkedin_post_urn VARCHAR(128), created_at DATETIME);
+    CREATE TABLE scheduled_posts (id VARCHAR(36) PRIMARY KEY, draft_id VARCHAR(36), user_id VARCHAR(36), channel VARCHAR(20),
+      scheduled_at DATETIME, status VARCHAR(20) DEFAULT 'pending', mode VARCHAR(10), attempts INT, next_attempt_at DATETIME,
+      claim_token VARCHAR(36), locked_at DATETIME, linkedin_post_urn VARCHAR(128), post_url TEXT, last_error TEXT,
+      posted_at DATETIME, cancelled_at DATETIME, created_at DATETIME);
+    CREATE TABLE linkedin_accounts (user_id VARCHAR(36), person_urn VARCHAR(128), access_token_enc TEXT, expires_at DATETIME, name VARCHAR(255), connected_at DATETIME);
+    INSERT INTO linkedin_accounts VALUES ('paid','fixture','unused',NULL,'Test',UTC_TIMESTAMP());
     CREATE TABLE growth_profiles (user_id VARCHAR(36) PRIMARY KEY, profile JSON, started DATETIME, completed JSON);
     CREATE TABLE growth_links (id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36), draft_id VARCHAR(36), title VARCHAR(200), destination TEXT, created DATETIME);
     CREATE TABLE growth_events (id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36), link_id VARCHAR(36), kind VARCHAR(32), amount INT, visitor VARCHAR(64), at_time DATETIME);
@@ -69,7 +77,7 @@ try {
       weeklyFrequency:"3", painPoints:"Finding new customers"
     };
     assert.equal((await request("/api/marketer/profile","PUT",profile)).status,200);
-    for (const path of ["","/strategy","/analytics","/profile"]) {
+    for (const path of ["","/strategy","/studio","/analytics","/profile"]) {
       const response = await request("/dashboard/marketer"+path);
       assert.equal(response.status,200,uid+path);
       const html = await response.text();
@@ -81,6 +89,22 @@ try {
     assert.equal(fixed.length,1);
     assert.equal((await request("/api/marketer/tasks","PATCH",{id:fixed[0].id,status:"todo"})).status,200);
     assert.equal((await request("/api/marketer/tasks","PATCH",{id:fixed[0].id,status:"skipped"})).status,404);
+    const tracked = randomUUID();
+    await db.execute("INSERT INTO growth_links VALUES (?, ?, NULL, 'Studio', 'https://example.com/news', UTC_TIMESTAMP())",[tracked,uid]);
+    const text = "Our latest article is ready. Read it here https://reframepost.site/r/"+tracked;
+    const content = data => request("/api/marketer/content","POST",data);
+    const saved = await content({op:"save",kind:"post",channel:"LinkedIn",title:"Article",text});
+    if (uid === "free") {
+      assert.equal(saved.status,401);
+    } else {
+      assert.equal(saved.status,200);
+      const {id} = await saved.json();
+      const schedule = {op:"approve_schedule",id,text,when:{type:"next"}};
+      assert.equal((await content({...schedule,checked:false})).status,400);
+      assert.equal((await content({...schedule,checked:true})).status,200);
+      const [queued] = await db.execute("SELECT s.status FROM scheduled_posts s JOIN growth_links l ON l.draft_id=s.draft_id WHERE l.id=? AND s.user_id=l.user_id",[tracked]);
+      assert.deepEqual(queued.map(r=>r.status),["pending"]);
+    }
     const old = await request("/growth?view=Conversions&days=30");
     assert.equal(old.status,307);
     assert.match(old.headers.get("location"),/marketer\/analytics\?view=Conversions&days=30/);
