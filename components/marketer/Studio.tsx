@@ -1,4 +1,5 @@
 "use client";
+import { makeLink } from "@/app/growth/actions";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTENT_KINDS, draftChecks, type ContentKind } from "@/lib/marketer/core";
@@ -45,7 +46,14 @@ export default function Studio(p: Props) {
     <main className="px-6 py-10 sm:px-10 lg:px-14">
       <PageHead eyebrow="Content Studio" title="Review, approve, schedule"
         sub="Drafts and replies from your AI Marketer wait here. Nothing is posted or sent without your approval." />
-      <WeekStrip week={p.week} tz={p.tz} slotTime={p.slotTime} />
+      <div id="calendar">
+        <WeekStrip week={p.week} tz={p.tz} slotTime={p.slotTime} />
+        <div className="flex flex-wrap gap-5 text-sm underline">
+          <a href="/dashboard/queue">Manage scheduled posts</a>
+          <a href="/dashboard">Rewrite a tweet</a>
+          <a href="/dashboard/marketer/analytics?view=Conversions">Tracking links and events</a>
+        </div>
+      </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
         <section aria-labelledby="queue-h">
@@ -116,6 +124,20 @@ function WeekStrip({ week, tz, slotTime }: { week: Day[]; tz: string; slotTime: 
 function Detail({ c, tz, facts, nextSlot, linkedin }: Props & { c: Item }) {
   const router = useRouter();
   const [text, setText] = useState(c.text);
+  const [url, setUrl] = useState("");
+  const [campaign, setCampaign] = useState("linkedin");
+  async function attachLink() {
+    setBusy(true); setErr(""); setNote("");
+    try {
+      const result = await makeLink(c.title || text.slice(0, 100), url.trim(), campaign.trim());
+      if (!result.url) return setErr(result.error || "Unable to create link.");
+      setText(value => value.trimEnd() + "\n\n" + result.url);
+      setChecked(false);
+      setUrl("");
+      setNote("Link added. Save your edits or review and approve the post.");
+    } catch { setErr("Unable to create link. Check your website and try again."); }
+    finally { setBusy(false); }
+  }
   const [checked, setChecked] = useState(false);
   const [when, setWhen] = useState<{ type: "next" } | { type: "at"; local: string }>({ type: "next" });
   const [changing, setChanging] = useState(false);
@@ -174,7 +196,20 @@ function Detail({ c, tz, facts, nextSlot, linkedin }: Props & { c: Item }) {
       <label htmlFor={`txt-${c.id}`} className="mt-6 block text-[15px] font-semibold">{locked ? "Post text" : "Post text · edit before approving"}</label>
       {locked
         ? <p className="mt-2 whitespace-pre-wrap rounded-2xl border border-line p-5 text-[16px] leading-relaxed">{c.text}</p>
-        : <textarea id={`txt-${c.id}`} className="field mt-2 min-h-56 !p-5 !text-[16px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} />}
+        : <textarea id={`txt-${c.id}`} className="field mt-2 min-h-56 !p-5 !text-[16px] leading-relaxed" value={text} onChange={(e) => { setText(e.target.value); setChecked(false); }} />}
+      {!locked && c.channel === "LinkedIn" && c.kind === "post" && (
+        <details className="my-4 rounded-xl border border-line p-4">
+          <summary className="cursor-pointer font-semibold">Add tracking link</summary>
+          <p className="mt-2 text-sm text-muted">Use the HTTPS domain in your <a className="underline" href="/dashboard/marketer/profile">Profile</a>.</p>
+          <label className="mt-3 block text-sm">Destination
+            <input className="field" type="url" value={url} placeholder="https://example.com/signup" onChange={e => setUrl(e.target.value)} />
+          </label>
+          <label className="mt-3 block text-sm">Campaign
+            <input className="field" value={campaign} maxLength={80} onChange={e => setCampaign(e.target.value)} />
+          </label>
+          <button type="button" className="btn mt-3" disabled={busy || !url.trim() || !campaign.trim()} onClick={attachLink}>Insert link</button>
+        </details>
+      )}
 
       {!locked && (
         <div className={`mt-5 rounded-2xl px-5 py-4 ${allOk ? "bg-[#E7F5EC] text-[#1F6B3E]" : "bg-[#FFF4DF] text-amber-900"}`}>
