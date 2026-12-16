@@ -11,6 +11,7 @@ import { localToUtc, nextFreeSlot, runOne, utcToLocal } from "@/lib/publish";
 import { getTweet } from "@/lib/x";
 import { ImageInputError, MAX_ALT, MAX_IMAGES } from "@/lib/image-check";
 import { deleteImages, prepareImages, saveImages, type PreparedImage } from "@/lib/images";
+import { CalendarError, cancel } from "@/lib/calendar/server";
 
 export const maxDuration = 60; // Post now uploads up to 4 images before creating the post
 
@@ -139,7 +140,7 @@ export async function PATCH(req: NextRequest) {
   if (!b.success) return err("Invalid request.");
   const row = (await db.select().from(sp).where(and(eq(sp.id, b.data.id), eq(sp.userId, u.id))).limit(1))[0];
   if (!row) return err("Not found.", 404);
-  const busyErr = () => err(row.status === "processing" ? "This post is being sent right now." : "Already posted.", 409);
+  const busyErr = () => err(row.status === "processing" ? "This post is being sent right now." : row.status === "cancelled" ? "This post was cancelled. Schedule it again from the Calendar." : "Already posted.", 409);
   if (!EDITABLE.includes(row.status)) return busyErr();
   const { text, retry, dropImages } = b.data;
   const approve = !!b.data.approve || (!!retry && !!dropImages);
@@ -203,11 +204,8 @@ export async function DELETE(req: NextRequest) {
   if (!u) return err("Unauthorized", 401);
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return err("Missing id");
-  const row = (await db.select().from(sp).where(and(eq(sp.id, id), eq(sp.userId, u.id))).limit(1))[0];
-  if (!row) return err("Not found.", 404);
-  const res = await db.delete(sp).where(and(eq(sp.id, id), eq(sp.userId, u.id), inArray(sp.status, EDITABLE)));
-  if (!affected(res)) return err("This post is being sent or was already posted.", 409);
-  await db.update(drafts).set({ status: "draft", approvedAt: null }).where(and(eq(drafts.id, row.draftId), eq(drafts.userId, u.id)));
-  await deleteImages(row.draftId, u.id); // cancelled: its image files go too
+  // Same as the calendar's Cancel: the row is kept as "cancelled" (it shows on the calendar), approval and image files go.
+  try { await cancel(u.id, id); }
+  catch (e) { if (e instanceof CalendarError) return err(e.message, e.status); throw e; }
   return NextResponse.json({ ok: true });
 }

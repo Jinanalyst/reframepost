@@ -20,14 +20,15 @@ export default async function QueuePage() {
       items={upcoming.map(({ post, draft }) => ({
         id: post.id, text: postText(draft), status: post.status, day: fmtDay(post.scheduledAt, tz), time: fmtTime(post.scheduledAt, tz),
         local: utcToLocal(post.scheduledAt, tz), retrying: post.status === "pending" && post.attempts > 0 ? `Retry ${post.attempts}/3: ${post.lastError ?? ""}` : null,
-        note: post.status === "draft" && post.lastError && post.lastError !== NOT_APPROVED ? `Last attempt failed: ${post.lastError}` : null,
+        note: post.mode === "manual" ? "Manual publishing: you post this yourself, then record it in the Calendar."
+          : post.status === "draft" && post.lastError && post.lastError !== NOT_APPROVED ? `Last attempt failed: ${post.lastError}` : null,
         images: imgs.get(draft.id) ?? 0,
       }))}
       recent={recentRows.map(({ post, draft }) => ({
         id: post.id, text: postText(draft), status: post.status, error: post.lastError, attempts: post.attempts,
         images: imgs.get(draft.id) ?? 0, imageFailed: post.status === "failed" && isImageFailure(post.lastError),
         when: post.postedAt ? when(post.postedAt) : when(post.scheduledAt),
-        url: post.linkedinPostUrn ? `https://www.linkedin.com/feed/update/${post.linkedinPostUrn}` : "",
+        url: post.postUrl ?? (post.linkedinPostUrn ? `https://www.linkedin.com/feed/update/${post.linkedinPostUrn}` : ""),
       }))}
     />
   );

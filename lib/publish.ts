@@ -4,8 +4,9 @@ import { db, schema } from "@/lib/db";
 import { ImageUploadError, LinkedInError, postToLinkedIn } from "@/lib/linkedin";
 import { loadImages } from "@/lib/images";
 import { DEFAULT_SLOTS, nextSlots, zonedToUtc, type Slots } from "@/lib/slots";
+import { linkedinPostUrl } from "@/lib/calendar/core";
 
-const { scheduledPosts: sp, drafts } = schema;
+const { scheduledPosts: sp, drafts, publishEvents } = schema;
 const MAX_ATTEMPTS = 4; // first try + 3 retries
 const BACKOFF_MIN = [2, 10, 30]; // minutes before retry 1, 2, 3
 const STUCK_MIN = 10;
@@ -20,11 +21,23 @@ export const NOT_APPROVED = "Not approved yet. Approve it to schedule.";
 /** Approved = the user clicked Approve and hasn't changed the post since (an edit clears approved_at). */
 export const isApproved = (d: { approvedAt: Date | null; status: string }) => d.approvedAt !== null && d.status === "scheduled";
 
-/** Claims due rows atomically: a single UPDATE flips pending→processing with a unique token, so overlapping runs never get the same row. */
+export const INTERRUPTED = "Interrupted while posting. Check LinkedIn before retrying.";
+
+/** Publishing log entry. Never throws: a logging failure must not change what happened to the post. */
+export async function logEvent(row: { id: string; userId: string }, event: string, attempt: number | null = null, message: string | null = null) {
+  try {
+    await db.insert(publishEvents).values({ id: randomUUID(), scheduledPostId: row.id, userId: row.userId, event, attempt, message: message?.slice(0, 490) ?? null });
+  } catch (e) { console.error("publish log failed", e instanceof Error ? e.message : e); }
+}
+
+/**
+ * Claims due rows atomically: a single UPDATE flips pending→processing with a unique token, so overlapping runs never get the same row.
+ * Manual-publishing rows are never claimed: the user posts those themselves and records the result.
+ */
 async function claim(where: ReturnType<typeof sql>, limit: number) {
   const token = randomUUID(), now = new Date();
   await db.execute(sql`UPDATE scheduled_posts SET status = 'processing', claim_token = ${token}, locked_at = ${sqlUtc(now)}
-    WHERE status = 'pending' AND ${where} ORDER BY scheduled_at LIMIT ${sql.raw(String(Math.max(1, Math.floor(limit))))}`);
+    WHERE status = 'pending' AND mode = 'auto' AND ${where} ORDER BY scheduled_at LIMIT ${sql.raw(String(Math.max(1, Math.floor(limit))))}`);
   return db.select().from(sp).where(eq(sp.claimToken, token));
 }
 
@@ -41,14 +54,16 @@ async function postRow(row: typeof sp.$inferSelect, interactive = false) {
   if (d && !isApproved(d)) {
     await db.update(sp).set({ status: "draft", claimToken: null, nextAttemptAt: null, lastError: NOT_APPROVED }).where(mine);
     await db.update(drafts).set({ status: "draft" }).where(eq(drafts.id, d.id));
+    await logEvent(row, "unapproved", null, NOT_APPROVED);
     return "unapproved" as const;
   }
   try {
     if (!d) throw new LinkedInError("Draft was deleted.", false, true);
     const urn = await postToLinkedIn(row.userId, postText(d), await loadImages(d.id));
-    const now = new Date();
-    await db.update(sp).set({ status: "posted", attempts, postedAt: now, linkedinPostUrn: urn, lastError: null, claimToken: null }).where(mine);
+    const now = new Date(), url = linkedinPostUrl(urn);
+    await db.update(sp).set({ status: "posted", attempts, postedAt: now, linkedinPostUrn: urn, postUrl: url, lastError: null, claimToken: null }).where(mine);
     await db.update(drafts).set({ status: "posted", postedAt: now, linkedinPostUrn: urn }).where(eq(drafts.id, d.id));
+    await logEvent(row, "posted", attempts, url);
     return "posted" as const;
   } catch (e) {
     const msg = (e instanceof Error ? e.message : "Unknown error").slice(0, 490);
@@ -56,10 +71,12 @@ async function postRow(row: typeof sp.$inferSelect, interactive = false) {
     if (fatal || attempts >= MAX_ATTEMPTS) {
       await db.update(sp).set({ status: "failed", attempts, lastError: msg, claimToken: null, nextAttemptAt: null }).where(mine);
       if (d) await db.update(drafts).set({ status: "failed" }).where(eq(drafts.id, d.id));
+      await logEvent(row, "failed", attempts, msg);
       return "failed" as const;
     }
     const next = new Date(Date.now() + BACKOFF_MIN[attempts - 1] * 60e3);
     await db.update(sp).set({ status: "pending", attempts, lastError: msg, claimToken: null, nextAttemptAt: next }).where(mine);
+    await logEvent(row, "retry", attempts, `${msg} (retry ${attempts}/${MAX_ATTEMPTS - 1} at ${next.toISOString().slice(11, 16)} UTC)`);
     return "retry" as const;
   }
 }
@@ -68,9 +85,13 @@ async function postRow(row: typeof sp.$inferSelect, interactive = false) {
 export async function runDue(limit = 10) {
   const now = sqlUtc(new Date());
   // A row left in 'processing' (process killed mid-post) may or may not have reached LinkedIn: never resend blindly.
-  await db.execute(sql`UPDATE scheduled_posts SET status = 'failed', claim_token = NULL,
-    last_error = 'Interrupted while posting. Check LinkedIn before retrying.'
-    WHERE status = 'processing' AND locked_at < ${sqlUtc(new Date(Date.now() - STUCK_MIN * 60e3))}`);
+  const stuck = await db.select({ id: sp.id, userId: sp.userId, claimToken: sp.claimToken }).from(sp)
+    .where(and(eq(sp.status, "processing"), sql`${sp.lockedAt} < ${sqlUtc(new Date(Date.now() - STUCK_MIN * 60e3))}`)).limit(50);
+  for (const r of stuck) {
+    const [res] = await db.execute(sql`UPDATE scheduled_posts SET status = 'failed', claim_token = NULL, last_error = ${INTERRUPTED}
+      WHERE id = ${r.id} AND status = 'processing' AND claim_token <=> ${r.claimToken}`);
+    if ((res as { affectedRows?: number }).affectedRows) await logEvent(r, "interrupted", null, INTERRUPTED);
+  }
   // Anything queued without a current approval goes back to draft instead of waiting to be claimed.
   await db.execute(sql`UPDATE scheduled_posts SET status = 'draft', next_attempt_at = NULL, last_error = ${NOT_APPROVED}
     WHERE status = 'pending' AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id = scheduled_posts.draft_id

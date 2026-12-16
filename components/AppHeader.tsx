@@ -23,7 +23,7 @@ function Dot({ c }: { c: Conn }) {
 export default function AppHeader({ queued, x, linkedin, admin = false }: { queued: number; x: boolean; linkedin: boolean; admin?: boolean }) {
   const p = usePathname();
   const items: [string, string, number?][] = [
-    ["Overview", "/growth"], ["Create", "/dashboard"], ["Hook Lab", "/dashboard/hook-lab"], ["Queue", "/dashboard/queue", queued], ["Settings", "/dashboard/billing"],
+    ["Overview", "/growth"], ["Create", "/dashboard"], ["Hook Lab", "/dashboard/hook-lab"], ["Queue", "/dashboard/queue", queued], ["Calendar", "/dashboard/calendar"], ["Settings", "/dashboard/billing"],
     ...(admin ? [["Autopilot", "/admin/autopilot"] as [string, string], ["Admin", "/admin"] as [string, string]] : []),
   ];
   return (

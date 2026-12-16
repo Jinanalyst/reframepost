@@ -54,15 +54,20 @@ export const scheduledPosts = mysqlTable("scheduled_posts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   draftId: varchar("draft_id", { length: 36 }).notNull(),
   userId: varchar("user_id", { length: 36 }).notNull(),
+  channel: varchar("channel", { length: 20 }).notNull().default("linkedin"), // the platform; only linkedin today
   scheduledAt: utc("scheduled_at").notNull(),
-  status: varchar("status", { length: 20 }).notNull().default("pending"), // draft|pending|processing|posted|failed. Only pending rows are claimed; draft = waiting for approval
+  // draft|pending|processing|posted|failed|cancelled. Only pending auto rows are claimed; draft = waiting for approval
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  mode: varchar("mode", { length: 10 }).notNull().default("auto"), // auto = API publishes it; manual = the user posts it and records the result
   attempts: int("attempts").notNull().default(0),
   nextAttemptAt: utc("next_attempt_at"), // set by retry backoff; due = COALESCE(next_attempt_at, scheduled_at)
   claimToken: varchar("claim_token", { length: 36 }),
   lockedAt: utc("locked_at"),
   linkedinPostUrn: varchar("linkedin_post_urn", { length: 128 }),
+  postUrl: varchar("post_url", { length: 500 }), // link to the published post, when known
   lastError: varchar("last_error", { length: 500 }),
   postedAt: utc("posted_at"),
+  cancelledAt: utc("cancelled_at"),
   createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [
   uniqueIndex("scheduled_posts_draft_uq").on(t.draftId),
@@ -70,6 +75,17 @@ export const scheduledPosts = mysqlTable("scheduled_posts", {
   index("scheduled_posts_user_idx").on(t.userId),
   index("scheduled_posts_claim_idx").on(t.claimToken),
 ]);
+
+/** Publishing log: scheduled, rescheduled, cancelled, every publish attempt and its outcome, manual results. */
+export const publishEvents = mysqlTable("publish_events", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  scheduledPostId: varchar("scheduled_post_id", { length: 36 }).notNull(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  event: varchar("event", { length: 20 }).notNull(), // scheduled|rescheduled|cancelled|posted|retry|failed|interrupted|unapproved|manual_posted
+  attempt: int("attempt"),
+  message: varchar("message", { length: 500 }),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("publish_events_post_idx").on(t.scheduledPostId, t.createdAt)]);
 
 /**
  * Image files for a draft, kept in MySQL so they survive redeploys until publish time (they go to LinkedIn only then).
