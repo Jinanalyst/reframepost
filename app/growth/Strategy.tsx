@@ -2,32 +2,25 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { reports } from "@/lib/growth-db";
 import { ideas, week, type Profile, type Idea } from "@/lib/growth";
-import { topTweets, recentTweets } from "@/lib/x";
 import { aiConfigured, generate } from "@/lib/ai/provider";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Draft from "./Draft";
 
-export async function weekly(
+export async function coach(
   id: string,
   p: Profile,
   period: number,
   context: unknown,
   paid: boolean,
-  coach = false,
 ) {
   const key = [
     id,
     period,
-    coach ? "coach" : "ideas",
+    "coach",
     createHash("sha256")
       .update(
-        JSON.stringify([
-          p,
-          coach
-            ? null
-            : (context as { plan: Idea[] }).plan.map((i) => i.source),
-        ]),
+        JSON.stringify([p, context]),
       )
       .digest("hex")
       .slice(0, 24),
@@ -36,9 +29,7 @@ export async function weekly(
   const [cached] = await db.select().from(reports).where(eq(reports.key, key));
   if (cached) return cached.content;
   if (!paid || !aiConfigured()) return null;
-  const prompt = coach
-    ? "Suggest two controlled experiments for next week based on the supplied aggregate counts. Each entry is a hypothesis and measurement plan only. Do not report or infer results."
-    : "For each supplied idea in order, suggest a specific LinkedIn topic, question hook and rationale based on the business goal and supplied X source if available. Each entry must be a single string joining those three fields with |. Avoid generic hooks.";
+  const prompt = "Suggest two controlled experiments for next week based on the supplied aggregate counts. Each entry is a hypothesis and measurement plan only. Do not report or infer results.";
   try {
     const raw = await generate(
       prompt +
@@ -50,10 +41,9 @@ export async function weekly(
       .object({
         items: z
           .array(z.string().trim().min(5).max(700))
-          .length(coach ? 2 : Number(p["Weekly Posting Frequency"])),
+          .length(2),
       })
       .parse(JSON.parse(raw)).items;
-    if (!coach && content.some((s) => s.split("|").length !== 3)) return null;
     await db
       .insert(reports)
       .values({ key, content })
@@ -63,44 +53,17 @@ export async function weekly(
     return null;
   }
 }
-export default async function Strategy({
-  id,
-  p,
-  next,
-  paid,
-  performance,
-}: {
-  id: string;
-  p: Profile;
-  next: boolean;
-  paid: boolean;
-  performance: unknown;
-}) {
-  const period = week() + Number(next);
-  const top = paid ? await topTweets(id, 7) : [];
-  const tweets = top.length ? top : paid ? await recentTweets(id, 7) : [];
-  const plan = ideas(
-    p,
-    tweets.map((t) => t.text),
-    period,
-  );
-  const ai = await weekly(id, p, period, { plan, performance }, paid);
+export default function Templates({ id, p, next }: { id: string; p: Profile; next: boolean }) {
+  const plan = ideas(p, [], week() + Number(next));
   return (
     <>
       <p className="text-muted">
         {next ? "Next week" : "This week"} ·{" "}
-        {ai ? "AI recommendations" : "Profile-based templates"} ·{" "}
-        {tweets.length
-          ? "Based on saved X posts"
-          : "No usable X posts. Add your own examples."}
+        Weekly topic templates
       </p>
       {plan.map((base, i) => {
-        const [topic, hook, reason] = ai?.[i].split("|") ?? [
-          base.topic,
-          base.hook,
-          base.reason,
-        ];
-        const idea: Idea = { ...base, topic, hook, reason };
+        const { topic, hook, reason } = base;
+        const idea: Idea = base;
         return (
           <article className="card grid gap-4 p-6" key={i}>
             <div className="eyebrow">
@@ -122,7 +85,7 @@ export default async function Strategy({
                 </div>
               ))}
             </dl>
-            <Draft id={id} idea={idea} paid={paid} />
+            <Draft id={id} idea={idea} paid={false} />
           </article>
         );
       })}
