@@ -267,8 +267,15 @@ export const growthReports=mysqlTable("growth_reports",{
 /** What the AI Marketer knows about the user's business. Filled once, read on every AI call. */
 export const marketerProfiles = mysqlTable("marketer_profiles", {
   userId: varchar("user_id", { length: 36 }).primaryKey(),
-  businessName: varchar("business_name", { length: 120 }).notNull().default(""),
-  website: varchar("website", { length: 255 }).notNull().default(""),
+  businessName: varchar("business_name", { length: 500 }).notNull().default(""),
+  website: varchar("website", { length: 500 }).notNull().default(""),
+  onboardingStart: utc("onboarding_start"),
+  legacyCompleted: json("legacy_completed").$type<number[]>(),
+  industry: varchar("industry", { length: 500 }).notNull().default(""),
+  painPoints: varchar("pain_points", { length: 500 }).notNull().default(""),
+  competitors: varchar("competitors", { length: 500 }).notNull().default(""),
+  callToAction: varchar("call_to_action", { length: 500 }).notNull().default(""),
+  weeklyFrequency: varchar("weekly_frequency", { length: 1 }).notNull().default(""),
   description: text("description").notNull(), // what it is and what it does
   audience: text("audience").notNull(),
   goals: text("goals").notNull(),
