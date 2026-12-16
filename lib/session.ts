@@ -25,6 +25,11 @@ export async function currentUser() {
   }
   return u;
 }
+export async function requireAccount() {
+  const u = await currentUser();
+  if (!u) redirect("/signup");
+  return u;
+}
 /** Signed in AND (paid or admin). Otherwise redirect. */
 export async function requirePaidUser() {
   const u = await currentUser();
