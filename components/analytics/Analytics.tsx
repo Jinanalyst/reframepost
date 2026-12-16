@@ -1,7 +1,9 @@
 "use client";
 import Evidence from "./Evidence";
+import PerformanceLearning from "./PerformanceLearning";
+import { learnFromPerformance } from "@/lib/analytics/learning";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   delta, fmtInt, fmtMoney, fmtPct, logWidth, pct, RANGES, SOURCE_LABEL, type ContentRow, type RangeDays, type Report,
 } from "@/lib/analytics/core";
@@ -92,6 +94,7 @@ export default function Analytics({ userId }: { userId: string }) {
   }, [range, load]);
 
   const t = data?.current, f = data?.funnel;
+  const lesson = useMemo(() => data ? learnFromPerformance(data.content) : null, [data]);
   const maxWeek = Math.max(1, ...(data?.weeks ?? []).map((w) => w.server + w.manual));
   const top = Math.max(f?.impressions ?? 0, f?.clicks ?? 0, f?.visitors ?? 0, f?.signups ?? 0, f?.customers ?? 0, 1);
   const steps = f ? [
@@ -138,6 +141,7 @@ export default function Analytics({ userId }: { userId: string }) {
 
       {data && t && f && (
         <>
+          {!err && <div className="mt-5"><PerformanceLearning lesson={lesson} days={data.range.days} nextStrategy /></div>}
           <Evidence data={data} userId={userId} stale={!!err} />
           {empty && (
             <div className="mt-5 rounded-2xl border border-brand/20 bg-[#EEF5FC] px-5 py-4 text-sm text-ink">

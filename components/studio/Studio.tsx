@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioData, StudioItem, DayCell } from "@/lib/studio/server";
 import { dayLabel, DOW_LABELS, STATUS_LABEL, weekday, type PublishMode } from "@/lib/calendar/core";
 import { guard } from "@/lib/studio/guard";
+import type { ScoreContext } from "@/lib/studio/scores";
+import DraftScores from "./DraftScores";
 
 const POLL_MS = 15_000;
 const FORMAT: Record<string, string> = { story: "Story", insight: "Insight", list: "List", contrarian: "Contrarian", short: "Short" };
@@ -37,7 +39,7 @@ async function post(body: object) {
   return j;
 }
 
-export default function Studio({ tz, slotTime, voice, website }: { website: string | null; tz: string; slotTime: string; voice: boolean }) {
+export default function Studio({ tz, slotTime, voice, website, scoreContext }: { website: string | null; tz: string; slotTime: string; voice: boolean; scoreContext: ScoreContext }) {
   const router = useRouter();
   const [data, setData] = useState<StudioData | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -220,6 +222,8 @@ export default function Studio({ tz, slotTime, voice, website }: { website: stri
                 <textarea id="studio-text" value={text} disabled={locked || !!busy} onChange={(e) => { setText(e.target.value); setChecked(false); if (e.target.value.trim() === base.trim()) setMode(item.mode); }} rows={9} maxLength={3000}
                   className="field mt-2 min-h-[200px] resize-y text-[15px] leading-relaxed" />
                 <div className="mt-1 text-right text-xs text-muted tabular-nums">{text.length.toLocaleString()} / 3,000{dirty ? " · unsaved" : ""}</div>
+
+                <DraftScores text={text} context={scoreContext} />
 
                 <div className={`mt-3 rounded-xl px-4 py-3 text-sm ${g.ok ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`} aria-live="polite">
                   <div className="font-semibold">Anti-Slop Guard</div>

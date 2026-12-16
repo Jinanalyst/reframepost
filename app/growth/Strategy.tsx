@@ -7,6 +7,10 @@ import { aiConfigured, generate } from "@/lib/ai/provider";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Draft from "./Draft";
+import PerformanceLearning from "@/components/analytics/PerformanceLearning";
+import { learningLabels, type Lesson } from "@/lib/analytics/learning";
+
+type PlanningContext = { plan: Idea[]; performance: unknown; lesson: Lesson | null };
 
 export async function weekly(
   id: string,
@@ -26,7 +30,12 @@ export async function weekly(
           p,
           coach
             ? null
-            : (context as { plan: Idea[] }).plan.map((i) => i.source),
+            : [
+                (context as PlanningContext).plan.map((i) => i.source),
+                (context as PlanningContext).lesson?.metric,
+                (context as PlanningContext).lesson?.higher.id,
+                (context as PlanningContext).lesson?.comparison.id,
+              ],
         ]),
       )
       .digest("hex")
@@ -38,7 +47,7 @@ export async function weekly(
   if (!paid || !aiConfigured()) return null;
   const prompt = coach
     ? "Suggest two controlled experiments for next week based on the supplied aggregate counts. Each entry is a hypothesis and measurement plan only. Do not report or infer results."
-    : "For each supplied idea in order, suggest a specific LinkedIn topic, question hook and rationale based on the business goal and supplied X source if available. Each entry must be a single string joining those three fields with |. Avoid generic hooks.";
+    : "For each supplied idea in order, suggest a specific LinkedIn topic, question hook and rationale based on the business goal and supplied X source if available. If a past-performance lesson is supplied, use it as a hypothesis for the first entry only and explain why it is worth testing; never imply cause or reuse its counts as post claims. Each entry must be a single string joining those three fields with |. Avoid generic hooks.";
   try {
     const raw = await generate(
       prompt +
@@ -69,12 +78,14 @@ export default async function Strategy({
   next,
   paid,
   performance,
+  lesson,
 }: {
   id: string;
   p: Profile;
   next: boolean;
   paid: boolean;
   performance: unknown;
+  lesson: Lesson | null;
 }) {
   const period = week() + Number(next);
   const top = paid ? await topTweets(id, 7) : [];
@@ -84,9 +95,10 @@ export default async function Strategy({
     tweets.map((t) => t.text),
     period,
   );
-  const ai = await weekly(id, p, period, { plan, performance }, paid);
+  const ai = await weekly(id, p, period, { plan, performance, lesson: next ? lesson : null } satisfies PlanningContext, paid);
   return (
     <>
+      {paid && <PerformanceLearning lesson={lesson} days={90} />}
       <p className="text-muted">
         {next ? "Next week" : "This week"} ·{" "}
         {ai ? "AI recommendations" : "Profile-based templates"} ·{" "}
@@ -104,9 +116,10 @@ export default async function Strategy({
         return (
           <article className="card grid gap-4 p-6" key={i}>
             <div className="eyebrow">
-              Post {i + 1} / {plan.length} · {base.type}
+              {i === 0 && !next ? "Start here · " : ""}Post {i + 1} / {plan.length} · {base.type}
             </div>
             <h2 className="text-2xl">{topic}</h2>
+            {i === 0 && next && ai && lesson && <p className="text-sm text-muted">Planning signal: {learningLabels[lesson.metric].toLowerCase()} from your tracked content. Treat the idea as a test.</p>}
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {Object.entries({
                 "Target audience": base.audience,

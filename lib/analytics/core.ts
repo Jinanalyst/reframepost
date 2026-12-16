@@ -13,7 +13,7 @@ type Stats = ReturnType<typeof stats>;
 export type ChannelRow = { source: string; visitors: number | null; leads: number | null; signups: number | null; purchases: number | null; revenue: number | null };
 export type CampaignRow = { campaign: string; clicks: number; visitors: number | null; signups: number | null; purchases: number | null; revenue: number | null };
 export type ContentRow = {
-  id: string; title: string; campaign: string | null; attached: boolean; source: string; leads: number | null; revenue: number | null;
+  id: string; draftId?: string | null; title: string; campaign: string | null; attached: boolean; source: string; leads: number | null; revenue: number | null;
   impressions: number | null; clicks: number; visitors: number | null; signups: number | null; purchases: number | null;
 };
 export type LiveEvent = { id: string; kind: string; title: string; amount: number; value: number | null; server: boolean; at: string };
@@ -99,7 +99,7 @@ export function buildReport(input: {
   const content: ContentRow[] = links.map((l) => {
     const m = byLink.get(l.id)!;
     return {
-      id: l.id, title: l.title, campaign: tags.get(l.id)!.campaign, attached: !!l.draftId,
+      id: l.id, draftId: l.draftId, title: l.title, campaign: tags.get(l.id)!.campaign, attached: !!l.draftId,
       source: tags.get(l.id)!.source, leads: sum(m, ...LEADS),
       revenue: m.some(r => r.kind === "Purchase" && r.value === null) ? null : revenueOf(m),
       impressions: sum(m, "Impressions"), clicks: sum(m, "Click") ?? 0, visitors: stats(m, 0)["Website Visitors"],

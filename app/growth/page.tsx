@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { currentUser, hasAccess } from "@/lib/session";
 import { missions, periodRows, stats, week } from "@/lib/growth";
 import { profileOf, records } from "@/lib/growth-db";
+import { buildReport } from "@/lib/analytics/core";
+import { learnFromPerformance } from "@/lib/analytics/learning";
+import { utcToLocal } from "@/lib/publish";
 import ProfileSteps from "./ProfileSteps";
 import { complete } from "./actions";
 import Workspace from "@/components/Workspace";
@@ -88,9 +91,11 @@ export default async function Growth({
   const days =
     view === "Growth Coach"
       ? 7
-      : [7, 30, 90].includes(Number(q.days))
-        ? Number(q.days)
-        : 7;
+      : view === "Content Strategy"
+        ? 90
+        : [7, 30, 90].includes(Number(q.days))
+          ? Number(q.days)
+          : 7;
   const data =
     p && view !== "Settings" && view !== plan
       ? await records(id, days)
@@ -129,6 +134,10 @@ export default async function Growth({
     ranked[0].clicks >= 3 &&
     ranked[0].clicks > ranked[1].clicks;
   const performance = { current, prev, topics: ranked.slice(0, 5) };
+  const lesson = view === "Content Strategy" && paid && p ? learnFromPerformance(buildReport({
+    rows: data.events, links: data.urls, posts: data.posts, days, now,
+    dayOf: (date) => utcToLocal(date, user.timezone || "UTC").slice(0, 10), profile: null,
+  }).content) : null;
   const advice =
     view === "Growth Coach" && p && enough
       ? await weekly(id, p, week(), performance, paid, true)
@@ -181,6 +190,7 @@ export default async function Growth({
             paid={paid}
             next={q.next === "1"}
             performance={performance}
+            lesson={lesson}
           />
         )}
         {p && view === "Overview" && (

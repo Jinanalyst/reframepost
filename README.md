@@ -43,3 +43,9 @@ Images: up to 4 JPG/PNG per post (5 MB each). Photos from a picked tweet attach 
 Not yet: email magic-link login, analytics. Terms/Privacy are placeholders. Not yet exercised against live Polar/LinkedIn/Groq credentials.
 
 Voice DNA stores either legacy sample arrays or {samples,profile} in the existing voice_samples JSON column. The dashboard suggests preferences after two matching edits using local counters. Anti-Slop Guard checks wording patterns and numbers, not factual accuracy.
+
+### Growth feedback loop
+
+- **Content Studio** gives live Viral and Conversion draft scores. Each score shows the editorial checks it passed and the suggested changes. These scores do not estimate reach, conversion probability, or sales.
+- **Analytics** compares observed outcomes from linked drafts. Performance Learning requires distinct drafts from the same tracked channel, at least 100 logged impressions on each link, and at least three observed events on the stronger link. Missing outcome data are not treated as zero. Outcomes can include manual entries; an observed difference suggests an experiment, not cause.
+- **Content Strategy** uses the last 90 days of existing tracking data. When there's a usable signal, the AI uses it as a hypothesis for the first idea in next week's plan. Otherwise the plan remains based on the business profile and available source posts. No new database migration or analytics provider is required.

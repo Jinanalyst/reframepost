@@ -11,6 +11,7 @@ import { summary } from "@/lib/discovery";
 import { COMPANY, SITE, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
+const positioning = "Reframe is your AI growth marketer that discovers what your audience wants, creates content worth sharing, and learns what brings you customers.";
 
 const perks = ["AI content planning, tracking links, analytics and weekly coaching", "Unlimited AI rewrites, Hook Lab and post improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
 const faqGroups: [string, [string, string][]][] = [
@@ -44,7 +45,7 @@ function Head({ eyebrow, title, sub, center = false }: { eyebrow?: string; title
 
 
 const title = "Reframe — Turn content into customers";
-const description = "A customer acquisition system for solo founders. Plan LinkedIn content from your business profile, publish in your voice and track which posts bring visits, signups and sales.";
+const description = positioning;
 export const metadata = { title, description, alternates: { canonical: "/" }, openGraph: { title, description, type: "website", siteName: "Reframe" }, twitter: { card: "summary_large_image", title, description } };
 
 const publisher = { "@id": SITE + "/#organization" };
@@ -86,6 +87,7 @@ export default function Home() {
           <a href="#voice">Voice DNA</a>
           <a href="#try">Demo</a>
           <a href="#hook-lab">Hook Lab</a>
+          <a href="#why">Why Reframe?</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
@@ -100,7 +102,7 @@ export default function Home() {
           <div>
             <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>A customer acquisition system for solo founders</div>
             <h1>Turn Content into <span className="text-brand">Customers.</span></h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Content shouldn’t just be posts. Reframe isn’t an AI writing tool: it’s a customer acquisition system. It starts with your business, plans and publishes your LinkedIn posts, then tracks the visits, signups and sales they bring.</p>
+            <p className="max-w-md text-lg leading-relaxed text-muted">{positioning}</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <a className="btn btn-blue btn-lg" href="/signup?paywall=1">Get Reframe for $100</a>
               <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
@@ -122,9 +124,30 @@ export default function Home() {
             </div>)}
           </div>
         </section>
+        <section id="why" className="mx-auto my-20 max-w-5xl scroll-mt-20 px-5">
+          <Head eyebrow="Why Reframe?" title="Know what to post today, and what to change next." sub="Start with your audience and what you sell. Use what people actually clicked, signed up for or bought to plan the next post." />
+          <ol className="mt-6 grid gap-2 border-y border-line py-5 text-sm sm:grid-cols-2">
+            {[
+              "Get a LinkedIn post idea you can use today.",
+              "See why it fits your audience and business goal.",
+              "Sharpen the opening and give readers something worth sharing.",
+              "See which tracked posts led to inquiries, signups or purchases.",
+              "Turn those results into one thing to test next.",
+            ].map((step,i) => <li className="flex gap-3 py-1" key={step}><span className="font-semibold text-brand">0{i + 1}</span>{step}</li>)}
+          </ol>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            {[
+              ["Viral Score", "Get editing suggestions for your hook, audience fit and readability before you post. It’s not a reach forecast."],
+              ["Conversion Score", "Check whether your draft sends the right reader to one clear, trackable next step."],
+              ["Performance Learning", "Compare observed results from your own tracked posts and get a next experiment when there’s enough data."],
+            ].map(([name, copy]) => <article key={name} className="card p-5">
+              <h3 className="text-lg">{name}</h3><p className="mt-2 text-sm leading-relaxed text-muted">{copy}</p>
+            </article>)}
+          </div>
+        </section>
         <SampleWeek />
         <div className="border-y border-line bg-white"><Demo /></div>
-        <section className="mx-auto my-20 max-w-6xl px-6">
+        <section id="how" className="mx-auto my-20 max-w-6xl scroll-mt-20 px-6">
         <Head eyebrow="The growth system" title="Five steps from a post to a paying customer" sub="Results from each cycle go back into your next strategy, so the loop gets sharper every week." />
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[
