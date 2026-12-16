@@ -7,7 +7,7 @@ import {
   periodRows,
   previewAgent,
   destination,
-  missions,
+  recentResults, growthTarget,
   week,
   type Fact,
   type Profile,
@@ -71,7 +71,7 @@ test("tracking preserves query and fragment, enforces the profile HTTPS origin",
   assert.ok(previewAgent("Twitterbot"));
   assert.ok(!previewAgent("Mozilla/5.0"));
 });
-test("all goals support seven types and 30 daily tasks", () => {
+test("all goals support seven types", () => {
   for (const goal of goals) {
     const plan = ideas(
       {
@@ -91,6 +91,24 @@ test("all goals support seven types and 30 daily tasks", () => {
       ),
     );
   }
-  assert.equal(missions.flatMap((w) => w.slice(1)).length, 30);
   assert.equal(week(end), week(end - 1) + 1);
+});
+
+test("rolling results separate clicks, visits and events without visitor data", () => {
+  const report = recentResults([fact("Click", "secret"), fact("Free Trial", null, end-7*864e5),
+    fact("Signup", null, end-8*864e5), fact("Purchase", null, end-35*864e5)], end);
+  const lines = report.split("\n");
+  assert.match(lines[0], /"Link Clicks":1/);
+  assert.match(lines[0], /"Free Trial":1/);
+  assert.match(lines[1], /"Signup":1/);
+  assert.match(lines[2], /"Signup":1/);
+  assert.match(lines[3], /"Purchase":1/);
+  assert.doesNotMatch(report, /secret/);
+  assert.match(recentResults([], end), /no recorded events/);
+});
+test("legacy views stay inside the workspace", () => {
+  assert.equal(growthTarget("30-Day Growth Plan"), "/dashboard/marketer");
+  assert.equal(growthTarget("https://example.org"), "/dashboard/marketer");
+  assert.equal(growthTarget("Conversions","90"), "/dashboard/marketer/analytics?view=Conversions&days=90");
+  assert.equal(growthTarget("Settings"), "/dashboard/marketer/profile");
 });
