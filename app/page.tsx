@@ -97,12 +97,12 @@ export default function Home() {
          ["Performance Analytics","Compare clicks and recorded visits over 7, 30 or 90 days. Add impressions from LinkedIn manually."],
          ["Conversion Tracking","Give each post a link. Record signups, trials and purchases manually or send events from your server."],
          ["AI Growth Coach","Review tracked posts each week. With limited data, start with an experiment you can measure."],
-         ["30-Day Growth Plan","Set up your profile, publish, test a change and review conversions. Check off one mission each day."]
+         ["Daily marketing tasks","Start with your profile, publish a post and learn how to measure conversions in your first week."]
         ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
         </div></section>
         <VoiceGuide /><HookExample />
         <section id="pricing" className="mx-auto mt-20 max-w-3xl px-5">
-          <div className="card mb-5 p-8"><h2 className="text-3xl">Free growth plan</h2><p className="my-4">Business Profile, weekly topic templates, 30 daily missions and up to five AI drafts per day.</p><Link className="btn" href="/signup">Start free →</Link></div><div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
+          <div className="card mb-5 p-8"><h2 className="text-3xl">Free growth plan</h2><p className="my-4">Business Profile, weekly topic templates, daily tasks and up to five AI drafts per day.</p><Link className="btn" href="/signup">Start free →</Link></div><div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
             <h2 className="text-4xl">$49 for lifetime access</h2>
             <p className="mt-2 text-slate-300">One payment through Polar. No subscription.</p>
             <ul className="my-7 space-y-3 border-t border-white/20 pt-6 text-sm">{perks.map(x=><li key={x}><span className="mr-3 text-blue-300">✓</span>{x}</li>)}</ul>
