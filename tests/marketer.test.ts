@@ -118,6 +118,12 @@ test("pre-publish checks: numbers must come from the business facts; placeholder
 });
 
 import { fixedTask } from "../lib/marketer/onboarding.ts";
+test("tracking ids do not create unsupported numerical claims", () => {
+  const body = "Read https://example.com/r/ebcabef8-ddbc-43ac-a031-dbf141d313b5";
+  const claims = (s: string) => draftChecks(s, "LinkedIn", "post", "").find(c => c.text.includes("number") || c.text.includes("Numbers"));
+  assert.equal(claims(body)?.ok, true);
+  assert.equal(claims("Saved 32 hours. " + body)?.ok, false);
+});
 test("first week is calendar based and avoids repeating completed growth steps", () => {
   const start = "2026-12-29";
   assert.equal(fixedTask(start, start, true)?.done, true);
