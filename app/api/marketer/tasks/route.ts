@@ -1,3 +1,4 @@
+import { hasAccess } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { body, fail, route, tzOf } from "@/lib/marketer/http";
@@ -29,6 +30,6 @@ const Patch = z.object({ id: z.string().max(36), status: z.enum(["todo", "done",
 export const PATCH = route(async (u, req) => {
   const b = Patch.safeParse(await body(req));
   if (!b.success) return fail("Invalid request.");
-  await setTaskStatus(u.id, b.data.id, b.data.status);
+  await setTaskStatus(u.id, b.data.id, b.data.status, !hasAccess(u));
   return NextResponse.json({ ok: true });
-});
+}, { signedIn: true });
