@@ -51,6 +51,70 @@ export const objectiveFor = (p: Profile) =>
       (goals as readonly string[]).indexOf(p["Main Business Goal"])
     ] ?? 0
   ];
+/** What each content objective means, what it changes in the post, and how the writer is told to do it. */
+export const objectiveInfo: Record<(typeof objectives)[number], {
+  meaning: string;
+  ending: string;
+  link: boolean;
+  prompt: string;
+  cta: string | null;
+}> = {
+  "Increase Awareness": {
+    meaning: "Reach new people who don't know you yet.",
+    ending: "Ends on the takeaway. No sales ask.",
+    link: false,
+    prompt: "Open with the most relatable, widely useful point for the target audience so it is easy to share. Keep it broad. Do not mention or promote the product.",
+    cta: null,
+  },
+  "Build Authority": {
+    meaning: "Show you know this topic deeply.",
+    ending: "Ends on your point of view. No sales ask.",
+    link: false,
+    prompt: "Lead with a clear point of view, then show the reasoning, method or trade-off that is in the source: the how and the why. Teach, don't sell. Do not mention or promote the product.",
+    cta: null,
+  },
+  "Drive Traffic": {
+    meaning: "Send readers to your website.",
+    ending: "Ends with a line pointing to your link.",
+    link: true,
+    prompt: "Give the key idea, and leave the deeper detail for the website so the reader has a reason to click.",
+    cta: "a short line that invites the reader to read more on the website (the link is added separately)",
+  },
+  "Generate Leads": {
+    meaning: "Start conversations with people who could buy.",
+    ending: "Ends inviting the right people to message you.",
+    link: false,
+    prompt: "Name the target audience's problem early so the right readers recognize themselves, and show you understand it.",
+    cta: "a short line inviting readers who have this problem to send a direct message",
+  },
+  "Promote Product": {
+    meaning: "Show how your product solves the problem.",
+    ending: "Ends with one line about your product and a link.",
+    link: true,
+    prompt: "Connect the source's point to the problem the product solves, using only the product description in context. Mention the product by name once at most. Never invent features, prices or results.",
+    cta: "a short line that names the product and invites the reader to try it (the link is added separately)",
+  },
+  "Increase Signups": {
+    meaning: "Get readers to sign up or start a trial.",
+    ending: "Ends with one clear sign-up line and a link.",
+    link: true,
+    prompt: "Show the outcome a reader gets, then make signing up the single obvious next step.",
+    cta: "a short line asking the reader to sign up (the link is added separately)",
+  },
+};
+export type Objective = (typeof objectives)[number];
+const plain = (s: string) => s.replace(/\s+/g, " ").trim();
+/** Fallback closing line per objective when the model's line is missing or fails the checks. Uses only the Business Profile. */
+export function ctaFallback(o: Objective, p?: Partial<Profile> | null) {
+  const name = plain(p?.["Business Name"] ?? ""), ask = plain(p?.["Call to Action"] ?? "").replace(/[.!?]+$/, "");
+  switch (o) {
+    case "Drive Traffic": return "The full breakdown is on our site.";
+    case "Generate Leads": return "If you're working through this, send me a message.";
+    case "Promote Product": return name ? `This is the problem ${name} is built for.${ask ? " " + ask + "." : ""}` : ask ? ask + "." : "This is the problem our product is built for.";
+    case "Increase Signups": return ask ? ask + "." : "You can sign up through the link below.";
+    default: return "";
+  }
+}
 export const week = (time = Date.now()) =>
   Math.floor((time + 3 * 864e5) / (7 * 864e5));
 export function ideas(p: Profile, tweets: string[], period: number) {

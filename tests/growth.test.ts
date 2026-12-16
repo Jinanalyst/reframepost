@@ -94,3 +94,12 @@ test("all goals support seven types and 30 daily tasks", () => {
   assert.equal(missions.flatMap((w) => w.slice(1)).length, 30);
   assert.equal(week(end), week(end - 1) + 1);
 });
+test("every objective explains itself, and only selling goals get a closing line", async () => {
+  const { objectives, objectiveInfo, ctaFallback } = await import("../lib/growth.ts");
+  for (const o of objectives) {
+    assert.ok(objectiveInfo[o].meaning && objectiveInfo[o].ending && objectiveInfo[o].prompt);
+    assert.equal(!!objectiveInfo[o].cta, !!ctaFallback(o, null));
+  }
+  assert.equal(ctaFallback("Increase Signups", { "Call to Action": "Start your free trial!" }), "Start your free trial.");
+  assert.match(ctaFallback("Promote Product", { "Business Name": "Reframe" }), /Reframe/);
+});

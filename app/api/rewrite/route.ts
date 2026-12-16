@@ -50,9 +50,9 @@ async function handle(req: NextRequest) {
 
   try {
     const business=(await profileOf(user.id))?.profile;
-    const { outputs, versions, fallback } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business&&objectiveFor(business))});
+    const { outputs, versions, fallback, objective, cta } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business?objectiveFor(business):undefined)});
     if (tweetId) await markUsed(user.id, tweetId);
-    return NextResponse.json({ outputs, versions, fallback, source: tweet });
+    return NextResponse.json({ outputs, versions, fallback, source: tweet, objective, cta });
   } catch (e) {
     console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });

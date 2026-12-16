@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import {objectives} from "@/lib/growth";
+import {objectiveInfo, type Objective} from "@/lib/growth";
+import ObjectivePicker from "./ObjectivePicker";
 import {makeLink} from "@/app/growth/actions";
 import HookLab from "./HookLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
@@ -51,8 +52,10 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste }: {
+export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, business }: {
   savedVoice: SavedVoice; accountId:string;
+  /** From the Business Profile: the objective its main goal maps to, and the website for tracking links. */
+  business?: { fromGoal: Objective | null; website: string } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
@@ -96,6 +99,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   const [tab, setTab] = useState<Format>("story");
   const [text, setText] = useState("");
   const [objective,setObjective]=useState("");
+  const [used,setUsed]=useState<Objective|null>(null); // the objective the current drafts were written for
   const [variation, setVariation] = useState(0);
   const [busy, setBusy] = useState<string>("");
   const [msg, setMsg] = useState<Msg>({ t: "" });
@@ -115,7 +119,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     sessionStorage.removeItem(key);
     const result=JSON.parse(raw);
     setSrcTab("paste");setTweet(result.source);setSrc({text:result.source});
-    setTab(result.format);setText(result.text);setObjective(result.objective);
+    setTab(result.format);setText(result.text);setObjective(result.objective);setUsed(result.objective&&objectiveInfo[result.objective as Objective]?result.objective:null);
     setOut({...result.outputs,[result.format]:result.text});baseline.current=result.outputs;
     setFallback(result.fallback||[]);
   },[accountId]);
@@ -140,7 +144,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
-    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setVariation(v); setText(j.outputs[tab]);
+    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setUsed(j.objective??null); setVariation(v); setText(j.outputs[tab]);
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
@@ -235,11 +239,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
 
   return (
     <div className="mt-7 flex flex-wrap items-start gap-6">
-      <label className="w-full text-sm font-semibold">Content objective
-        <select className="field mt-2" value={objective} onChange={e=>setObjective(e.target.value)}>
-          <option value="">Use business goal</option>{objectives.map(x=><option key={x}>{x}</option>)}
-        </select>
-      </label>
+      <ObjectivePicker value={objective} onChange={setObjective} fromGoal={business?.fromGoal ?? null}/>
       <VoicePanel saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
@@ -318,6 +318,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
 
       {/* ---------- LinkedIn versions ---------- */}
       <section id="result" aria-label="LinkedIn versions" className="min-w-0 flex-[999_1_480px] scroll-mt-6 rounded-2xl border border-line bg-white p-5">
+        {out && busy!=="gen" && used && <p className="mb-3 flex flex-wrap items-center gap-2 text-xs"><span className="chip bg-[#E8F1FB] text-brand">Goal: {used}</span><span className="text-muted">{objectiveInfo[used].ending}</span>{(()=>{const want=(objective||business?.fromGoal||null) as Objective|null; return want && want!==used && <button type="button" disabled={!!busy} onClick={()=>gen(variation)} className="cursor-pointer font-semibold text-brand hover:underline">Rewrite for {want} →</button>;})()}</p>}
         {out && busy!=="gen" && <a href="#draft-tools" className="mb-4 block text-sm font-semibold text-brand hover:underline">Content Score · Hook Lab · Improve My Post ↓</a>}
         <div role="group" aria-label="Format" className="flex flex-wrap gap-2">
           {FORMATS.map(([k, l]) => (
@@ -394,15 +395,15 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
                 <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
-              <details className="my-4 text-sm"><summary className="cursor-pointer font-semibold text-brand">Add tracking link</summary>
+              <details key={used ?? "none"} open={!!used && objectiveInfo[used].link} className="my-4 text-sm"><summary className="cursor-pointer font-semibold text-brand">Add tracking link{used && objectiveInfo[used].link ? " · recommended for this goal" : ""}</summary>
               <form className="mt-3 grid gap-2" action={async form=>{
                 const result=await makeLink(text,String(form.get("url")),String(form.get("campaign")));
                 if(!result.url)return setMsg({t:result.error||"Could not create link"});
                 const next=text+"\n\n"+result.url;
                 setText(next);setOut({...out,[tab]:next});setExpanded(true);
               }}>
-              <input className="field" type="url" name="url" placeholder="Destination URL" required/>
-              <input className="field" name="campaign" defaultValue="linkedin" aria-label="UTM campaign" maxLength={80} required/>
+              <input className="field" type="url" name="url" placeholder="Destination URL" defaultValue={business?.website || undefined} required/>
+              <input className="field" name="campaign" defaultValue={used ? "linkedin-"+used.toLowerCase().replace(/\s+/g,"-") : "linkedin"} aria-label="UTM campaign" maxLength={80} required/>
               <button className="btn" disabled={!!busy}>Generate &amp; insert URL</button>
               </form></details>
               <Review source={src.text} text={text}/>

@@ -9,6 +9,8 @@ import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
 import { MANUAL_SYNCS_PER_DAY, recentTweets, topTweets } from "@/lib/x";
 import { canUseAutopilot } from "@/lib/autopilot/core";
+import { profileOf } from "@/lib/growth-db";
+import { objectiveFor } from "@/lib/growth";
 
 export const metadata = { title: "Reframe — dashboard" };
 const ERRORS: Record<string, string> = { x: "Couldn't connect X. Try again.", x_config: "X isn't configured yet (X_CLIENT_ID missing)." };
@@ -27,10 +29,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const u = await requirePaidUser();
   const sp = await searchParams;
   const tz = u.timezone || "UTC";
-  const [x, li, n] = await Promise.all([
+  const [x, li, n, bp] = await Promise.all([
     db.select().from(schema.xAccounts).where(eq(schema.xAccounts.userId, u.id)).limit(1).then((r) => r[0]),
     linkedinStatus(u.id),
     nextFreeSlot(u.id, u.slots, tz),
+    profileOf(u.id).then((r) => r?.profile).catch(() => undefined),
   ]);
   const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
   // "Send to LinkedIn" from X Autopilot (admin only): open that X post in the Paste tab.
@@ -66,6 +69,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         top={top.map(toCard)}
         recent={recent.map(toCard)}
         initialPaste={fromAutopilot}
+        business={bp ? { fromGoal: objectiveFor(bp), website: bp["Website URL"] ?? "" } : null}
       />
     </>
   );
