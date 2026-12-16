@@ -6,7 +6,9 @@ import VoiceGuide from "@/components/VoiceGuide";
 import HookExample from "@/components/HookExample";
 import Demo from "@/components/Demo";
 import SampleWeek from "@/components/SampleWeek";
-import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
+import AgentGuide from "@/components/AgentGuide";
+import { summary } from "@/lib/discovery";
+import { COMPANY, SITE, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
 
@@ -41,9 +43,42 @@ function Head({ eyebrow, title, sub, center = false }: { eyebrow?: string; title
 }
 
 
+export const metadata = { alternates: { canonical: "/" } };
+
+const publisher = { "@id": SITE + "/#organization" };
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      ...publisher, "@type": "Organization", name: "Chain Labs", legalName: COMPANY,
+      alternateName: "체인랩스", url: SITE, email: SUPPORT_EMAIL,
+      description: "Chain Labs operates Reframe, a LinkedIn content planning tool for founders.",
+      founder: { "@type": "Person", name: "@chainlabstory", sameAs: [FOUNDER_X] },
+      contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, url: SITE + "/contact" },
+    },
+    { "@type": "WebSite", name: "Reframe", url: SITE, description: summary, publisher },
+    {
+      "@type": "SoftwareApplication", name: "Reframe", url: SITE, publisher,
+      description: summary, applicationCategory: "BusinessApplication", operatingSystem: "Web",
+      offers: [
+        { "@type": "Offer", name: "Free growth plan", price: 0, priceCurrency: "USD" },
+        { "@type": "Offer", name: "Lifetime access", price: 49, priceCurrency: "USD" },
+      ],
+    },
+    {
+      "@type": "FAQPage", url: SITE + "/#faq",
+      mainEntity: faqGroups.flatMap(([, questions]) => questions.map(([name, text]) => ({
+        "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text },
+      }))),
+    },
+  ],
+};
+
 export default function Home() {
   return (
     <>
+      <AgentGuide />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className="mast">
         <Logo />
         <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
@@ -150,6 +185,8 @@ export default function Home() {
           </div>
           <div className="space-y-2">
             <div className="font-semibold text-ink">Company</div>
+            <Link href="/about" className="block">About</Link>
+            <Link href="/contact" className="block">Contact</Link>
             <a href={FOUNDER_X || "https://x.com"} className="block" target="_blank" rel="noreferrer">Built in public on X</a>
             <a href={`mailto:${SUPPORT_EMAIL}`} className="block">{SUPPORT_EMAIL}</a>
             <Link href="/privacy" className="block">Privacy</Link>

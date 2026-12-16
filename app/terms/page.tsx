@@ -1,7 +1,7 @@
 import Legal from "@/components/Legal";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Terms of Service — Reframe" };
+export const metadata = { alternates: { canonical: "/terms" }, title: "Terms of Service — Reframe" };
 export default function Terms() {
   return (
     <Legal title="Terms of Service">

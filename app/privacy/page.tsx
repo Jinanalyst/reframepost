@@ -1,7 +1,7 @@
 import Legal from "@/components/Legal";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Privacy Policy — Reframe" };
+export const metadata = { alternates: { canonical: "/privacy" }, title: "Privacy Policy — Reframe" };
 export default function Privacy() {
   return (
     <Legal title="Privacy Policy">
