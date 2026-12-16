@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Demo from "@/components/Demo";
 import Studio from "@/components/marketer/Studio";
 import { requireAccount, hasAccess } from "@/lib/session";
 import { linkedinStatus } from "@/lib/linkedin";
@@ -11,7 +12,7 @@ export const metadata = { title: "Content Studio — AI Marketer" };
 
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const u = await requireAccount();
-  if (!hasAccess(u)) redirect("/#try");
+  if (!hasAccess(u)) return <main className="p-6"><h1 className="text-3xl font-semibold">Studio</h1><Demo /></main>;
   const tz = u.timezone || "UTC";
   const profile = await getProfile(u.id);
   if (!profileReady(profile)) redirect("/dashboard/marketer/profile");
