@@ -1,49 +1,20 @@
 import Link from "next/link";
-import Example from "@/components/Example";
-import "./landing.css";
-import Logo from "@/components/Logo";
-import VoiceGuide from "@/components/VoiceGuide";
-import HookExample from "@/components/HookExample";
-import Demo from "@/components/Demo";
-import SampleWeek from "@/components/SampleWeek";
 import AgentGuide from "@/components/AgentGuide";
-import { summary } from "@/lib/discovery";
 import { COMPANY, SITE, SUPPORT_EMAIL } from "@/lib/site";
 
 const FOUNDER_X = "https://x.com/chainlabstory";
+const BLUE = "#2E5BFF";
+const title = "Reframepost — Turn content into customers";
+const description =
+  "A customer acquisition system for solo founders. Build a business profile, get a weekly LinkedIn content plan, publish in your voice and track which posts bring visits, signups and sales.";
 
-const perks = ["AI content planning, tracking links, analytics and weekly coaching", "Unlimited AI rewrites, Hook Lab and post improvements", "Voice DNA and saved writing preferences", "Anti-Slop Guard and word comparisons", "Unlimited scheduled LinkedIn posts", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
-const faqGroups: [string, [string, string][]][] = [
-  ["Before you buy", [
-    ["Does Reframe guarantee leads?", "No. Results depend on your audience and offer. Clicks and confirmed website events are measured separately."],
-    ["Is there a daily AI limit?", "Lifetime members can generate drafts, regenerate, run Hook Lab and check hooks without a daily cap. Manual X syncs are separate and limited to three per day."],
-    ["Is it a subscription?", "No. You pay once."],
-    ["What if I don't like it?", "Full refund within 30 days, no questions asked."],
-    ["Can I try it first?", "Yes. Compare five sample drafts above or paste your own tweet for up to five full drafts a day for free. No login needed."],
-  ]],
-  ["Setup & safety", [
-    ["Will it post without asking me?", "No. You approve every post before it's scheduled."],
-    ["Is my LinkedIn account safe?", "Reframe posts through LinkedIn's official API. No auto-DMs, no auto-connects."],
-  ]],
-  ["Using Reframe", [
-    ["Will it sound like AI?", "Voice DNA uses your writing samples. Anti-Slop Guard checks common clichés and figures, but it can miss errors. Compare the wording and review facts before publishing."],
-    ["Does it work with threads?", "Yes. Paste the whole thread."],
-    ["What if my tweets don't get much engagement?", "You can paste any tweet you want to reuse."],
-  ]],
-];
-
-function Head({ eyebrow, title, sub, center = false }: { eyebrow?: string; title: string; sub?: string; center?: boolean }) {
-  return (
-    <div className={center ? "text-center" : ""}>
-      {eyebrow && <div className="eyebrow !text-[10px]">{eyebrow}</div>}
-      <h2 className={`mt-3 text-4xl ${center ? "mx-auto max-w-2xl" : "max-w-xl"}`}>{title}</h2>
-      {sub && <p className={`mt-3 text-sm text-muted ${center ? "mx-auto max-w-lg" : "max-w-lg"}`}>{sub}</p>}
-    </div>
-  );
-}
-
-
-export const metadata = { alternates: { canonical: "/" } };
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: { title, description, type: "website", siteName: "Reframepost" },
+  twitter: { card: "summary_large_image", title, description },
+};
 
 const publisher = { "@id": SITE + "/#organization" };
 const structuredData = {
@@ -52,152 +23,195 @@ const structuredData = {
     {
       ...publisher, "@type": "Organization", name: "Chain Labs", legalName: COMPANY,
       alternateName: "체인랩스", url: SITE, email: SUPPORT_EMAIL,
-      description: "Chain Labs operates Reframe, a LinkedIn content planning tool for founders.",
+      description: "Chain Labs operates Reframepost, a customer acquisition system for solo founders.",
       founder: { "@type": "Person", name: "@chainlabstory", sameAs: [FOUNDER_X] },
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, url: SITE + "/contact" },
     },
-    { "@type": "WebSite", name: "Reframe", url: SITE, description: summary, publisher },
+    { "@type": "WebSite", name: "Reframepost", url: SITE, description, publisher },
     {
-      "@type": "SoftwareApplication", name: "Reframe", url: SITE, publisher,
-      description: summary, applicationCategory: "BusinessApplication", operatingSystem: "Web",
+      "@type": "SoftwareApplication", name: "Reframepost", url: SITE, publisher,
+      description, applicationCategory: "BusinessApplication", operatingSystem: "Web",
       offers: [
         { "@type": "Offer", name: "Free growth plan", price: 0, priceCurrency: "USD" },
         { "@type": "Offer", name: "Lifetime access", price: 49, priceCurrency: "USD" },
       ],
     },
-    {
-      "@type": "FAQPage", url: SITE + "/#faq",
-      mainEntity: faqGroups.flatMap(([, questions]) => questions.map(([name, text]) => ({
-        "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text },
-      }))),
-    },
   ],
 };
 
+const problem: [string, string][] = [
+  ["Strategy", "Starts from your business: product, audience, customer pain points and one clear goal."],
+  ["Content", "Drafts LinkedIn posts in your voice from your best X posts and your customers’ real problems."],
+  ["Traffic", "Puts a tracking link in each post that sends readers to your own product page."],
+  ["Measurement", "Tracks clicks, visits, signups, inquiries and purchases for every post."],
+  ["Improvement", "Suggests what to test next week based on how your tracked posts performed."],
+];
+
+const system: [string, string][] = [
+  ["Business Analysis", "Business profile → a 30-day growth plan with one mission a day"],
+  ["Content Strategy", "A weekly plan of topics, hooks, formats and CTAs built for your audience"],
+  ["Distribution", "Drafts in your Voice DNA. You approve, Reframepost publishes to LinkedIn"],
+  ["Customer Acquisition", "A tracking link per post: clicks, visits, signups, trials and purchases"],
+  ["Optimization", "Weekly coaching: which tracked post won and two experiments to test next"],
+];
+
+const typical = ["Writes a post from your prompt", "Optimizes for posts and impressions", "Done once it’s written", "Starts from scratch every time"];
+const ours = [
+  "Starts with your business profile and one goal",
+  "Optimizes for visits, signups and sales",
+  "Tracks conversions per post and shows you the results",
+  "Weekly coaching on what to test next, based on your results",
+];
+
+function Wordmark() {
+  return (
+    <Link href="/" className="font-display text-[19px] font-bold tracking-tight">
+      reframe<span style={{ color: BLUE }}>post</span>
+    </Link>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  );
+}
+
 export default function Home() {
   return (
-    <>
+    <div className="lp" style={{ "--lp-blue": BLUE } as React.CSSProperties}>
       <AgentGuide />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <header className="mast">
-        <Logo />
-        <nav className="hidden items-center gap-8 text-sm text-muted md:flex">
-          <a href="#voice">Voice DNA</a>
-          <a href="#try">Free demo</a>
-          <a href="#hook-lab">Hook Lab</a>
-          <a href="#how">How it works</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#faq">FAQ</a>
+
+      <header className="mx-auto flex h-[88px] max-w-[1200px] items-center justify-between px-6 lg:px-8">
+        <Wordmark />
+        <nav className="flex items-center gap-5 text-[13px] sm:gap-8">
+          <a href="#problem" className="hidden hover:text-[var(--lp-blue)] sm:inline">Problem</a>
+          <a href="#system" className="hidden hover:text-[var(--lp-blue)] sm:inline">System</a>
+          <a href="#compare" className="hidden hover:text-[var(--lp-blue)] sm:inline">Compare</a>
+          <Link href="/signup?login=1" className="hover:text-[var(--lp-blue)]">Log in</Link>
+          <Link href="/signup" className="rounded-full bg-ink px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-ink/90">Start free</Link>
         </nav>
-        <div className="flex items-center gap-3 text-sm sm:gap-6">
-          <Link href="/signup?login=1">Log in</Link>
-          <Link href="/signup" className="btn btn-dark !px-3 sm:!px-5">Start free</Link>
-        </div>
       </header>
+
       <main>
-        <section className="hero">
-          <div>
-            <div className="eyebrow flex items-center gap-3"><span className="h-0.5 w-8 bg-brand"/>For founders and solo business owners</div>
-            <h1>Turn your tweets into <span className="text-brand">business opportunities.</span></h1>
-            <p className="max-w-md text-lg leading-relaxed text-muted">Create LinkedIn content in your own voice. Track what brings potential customers. Improve your strategy every week.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a>
-              <a href="#how" className="text-sm font-semibold hover:underline">See how it works ↓</a>
-            </div>
-            <p className="mt-4 text-xs text-muted">Free with Google · Try 5 daily drafts without signing in</p>
+        {/* Hero */}
+        <section className="mx-auto max-w-[1200px] px-6 pt-14 pb-24 lg:px-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: BLUE }} />
+            A customer acquisition system for solo founders
           </div>
-          <Example />
-        </section>
-
-        <section id="compare" className="mx-auto max-w-5xl px-5">
-          <Head title="What does Reframe take off your plate?" />
-          <div className="mt-6 divide-y divide-line border-y border-line">
-            {[
-              ["“What should I post?”", "Start with the tweets people already responded to. Reframe ranks them for you."],
-              ["“It doesn’t sound like me.”", "Use Voice DNA to set your tone from recent tweets. Reframe can remember repeated edits with your permission."],
-              ["“I’ll forget to post.”", "Approve each post ahead of time. Reframe publishes through LinkedIn’s official API, even when you’re away."],
-            ].map(([q,a])=><div key={q} className="grid gap-2 py-5 sm:grid-cols-[2fr_3fr]">
-              <h3 className="text-lg">{q}</h3><p className="text-sm leading-relaxed text-muted">{a}</p>
-            </div>)}
-          </div>
-        </section>
-        <SampleWeek />
-        <div className="border-y border-line bg-white"><Demo /></div>
-        <section className="mx-auto my-20 max-w-6xl px-6">
-        <Head eyebrow="From post to customer" title="What happens after someone clicks?" />
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {[
-         ["Business Profile","Describe your product, audience and the problem they want to solve. Choose one goal for your posts."],
-         ["AI Content Strategy","Turn past X posts into a weekly set of topics, hooks and formats. Pick a suggestion to draft in your voice."],
-         ["Performance Analytics","Compare clicks and recorded visits over 7, 30 or 90 days. Add impressions from LinkedIn manually."],
-         ["Conversion Tracking","Give each post a link. Record signups, trials and purchases manually or send events from your server."],
-         ["AI Growth Coach","Review tracked posts each week. With limited data, start with an experiment you can measure."],
-         ["30-Day Growth Plan","Set up your profile, publish, test a change and review conversions. Check off one mission each day."]
-        ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
-        </div></section>
-        <VoiceGuide /><HookExample />
-        <section id="pricing" className="mx-auto mt-20 max-w-3xl px-5">
-          <div className="card mb-5 p-8"><h2 className="text-3xl">Free growth plan</h2><p className="my-4">Business Profile, weekly topic templates, 30 daily missions and up to five AI drafts per day.</p><Link className="btn" href="/signup">Start free →</Link></div><div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
-            <h2 className="text-4xl">$49 for lifetime access</h2>
-            <p className="mt-2 text-slate-300">One payment through Polar. No subscription.</p>
-            <ul className="my-7 space-y-3 border-t border-white/20 pt-6 text-sm">{perks.map(x=><li key={x}><span className="mr-3 text-blue-300">✓</span>{x}</li>)}</ul>
-            <Link href="/signup?paywall=1" className="btn btn-blue btn-lg">Get Reframe for $49 →</Link>
+          <h1 className="mt-7 text-[clamp(52px,8.4vw,104px)] leading-[0.98] tracking-[-0.04em]">
+            Turn Content<br />into <span style={{ color: BLUE }}>Customers.</span>
+          </h1>
+          <p className="mt-8 max-w-[640px] text-[17px] leading-relaxed text-muted">
+            Content shouldn’t just be posts. It should bring in customers. Reframepost isn’t another AI writing tool: it starts with your business, plans your posts, then shows exactly which content brings visits, signups and sales.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/signup" className="rounded-xl px-6 py-3.5 text-sm font-semibold text-white hover:opacity-90" style={{ background: BLUE }}>Build my growth plan</Link>
+            <a href="#system" className="rounded-xl border border-line bg-white px-6 py-3.5 text-sm font-semibold hover:border-ink/30">See how it works</a>
           </div>
         </section>
 
-      <section id="faq" className="mx-auto mt-24 max-w-3xl px-6">
-        <Head title="Commonly asked questions" />
-        {faqGroups.map(([group, items]) => (
-          <div key={group} className="mt-8">
-            <div className="eyebrow !text-[10px]">{group}</div>
-            <div className="mt-3 divide-y divide-line border-y border-line">
-              {items.map(([q, a]) => (
-                <details key={q} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold">{q}<span aria-hidden="true" className="text-muted transition group-open:rotate-45">+</span></summary>
-                  <p className="mt-2 text-sm text-muted">{a}</p>
-                </details>
+        {/* Problem */}
+        <section id="problem" className="border-t border-line bg-white">
+          <div className="mx-auto max-w-[1200px] px-6 py-24 lg:px-8">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: BLUE }}>The problem</div>
+            <h2 className="mt-4 max-w-[760px] text-[clamp(32px,3.6vw,44px)] leading-[1.15] tracking-[-0.03em]">You keep posting. Customers don’t show up.</h2>
+            <p className="mt-4 max-w-[720px] text-[15px] leading-relaxed text-muted">
+              Most AI tools stop at the writing. Reframepost covers all five steps between a piece of content and a paying customer, from strategy to optimization.
+            </p>
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {problem.map(([label, copy], i) => (
+                <article key={label} className="rounded-2xl bg-bg p-6">
+                  <div className="text-xs text-muted">0{i + 1}</div>
+                  <h3 className="mt-3 text-xl">{label}</h3>
+                  <p className="mt-3 text-[13px] leading-relaxed text-muted">{copy}</p>
+                </article>
               ))}
             </div>
           </div>
-        ))}
-      </section>
+        </section>
 
+        {/* System */}
+        <section id="system" className="bg-[#14151b] text-white">
+          <div className="mx-auto max-w-[1200px] px-6 py-24 lg:px-8">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8ea2ff]">The system</div>
+            <h2 className="mt-4 text-[clamp(32px,3.6vw,44px)] leading-[1.15] tracking-[-0.03em]">Not one-and-done.<br />A loop that compounds.</h2>
+            <p className="mt-4 max-w-[720px] text-[15px] leading-relaxed text-white/70">
+              Results feed straight back into your strategy, so every cycle is planned with real numbers instead of guesses.
+            </p>
+            <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {system.map(([label, copy], i) => (
+                <article key={label} className={`rounded-2xl border border-white/10 bg-[#1b1d26] p-6 ${i === 4 ? "sm:col-span-2 lg:col-span-4" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-3xl font-bold text-[#8ea2ff]">0{i + 1}</span>
+                    <span className="text-white/40"><Arrow /></span>
+                  </div>
+                  <h3 className="mt-5 text-lg">{label}</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-white/65">{copy}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-8 flex items-center gap-3 rounded-2xl border border-[#2E5BFF]/40 px-6 py-4 text-sm text-white/85">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.6h-2.6" /></svg>
+              Your results feed the next cycle: each new weekly plan is generated with your latest tracked numbers.
+            </div>
+            <p className="mt-10 text-xs text-white/60">
+              <span className="font-semibold text-white">Coming soon</span> · One-click Polar, Gumroad and Stripe connections to track purchases without code. Today you can record purchases manually or send them from your server.
+            </p>
+          </div>
+        </section>
 
-        <div className="mt-12 text-center"><a className="btn btn-blue btn-lg" href="/signup">Start Your Free Growth Plan</a></div>
+        {/* Compare */}
+        <section id="compare" className="mx-auto max-w-[1200px] px-6 py-24 lg:px-8">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: BLUE }}>Why Reframepost</div>
+          <h2 className="mt-4 text-[clamp(32px,3.6vw,44px)] leading-[1.15] tracking-[-0.03em]">How it differs from AI writing tools</h2>
+          <div className="mt-12 grid gap-5 md:grid-cols-2">
+            <div className="rounded-2xl bg-[#e9e9e4] p-8">
+              <div className="text-sm font-semibold text-muted">Typical AI writing tool</div>
+              <ul className="mt-5 space-y-4 text-sm text-muted">
+                {typical.map((x) => <li key={x} className="flex gap-3"><span aria-hidden="true">—</span>{x}</li>)}
+              </ul>
+            </div>
+            <div className="rounded-2xl border bg-white p-8" style={{ borderColor: BLUE }}>
+              <div className="text-sm font-semibold" style={{ color: BLUE }}>Reframepost</div>
+              <ul className="mt-5 space-y-4 text-sm">
+                {ours.map((x) => <li key={x} className="flex gap-3"><span aria-hidden="true" style={{ color: BLUE }}>✓</span>{x}</li>)}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section id="pricing" className="mx-auto max-w-[1200px] px-6 pb-24 lg:px-8">
+          <div className="rounded-3xl px-6 py-20 text-center text-white" style={{ background: BLUE }}>
+            <h2 className="text-[clamp(40px,4.8vw,60px)] leading-[1.05] tracking-[-0.03em]">Stop posting.<br />Start acquiring.</h2>
+            <p className="mx-auto mt-6 max-w-[520px] text-[15px] leading-relaxed text-white/90">
+              Sign up free with Google, fill in your business profile and get your first customer acquisition plan in minutes.
+            </p>
+            <div className="mx-auto mt-8 flex max-w-[560px] flex-col gap-3 sm:flex-row">
+              <div className="flex flex-1 items-center rounded-xl bg-white px-5 py-3.5 text-left text-sm text-muted">Free growth plan · No card needed</div>
+              <Link href="/signup" className="rounded-xl bg-ink px-6 py-3.5 text-sm font-semibold text-white hover:bg-ink/90">Get my free plan</Link>
+            </div>
+            <p className="mt-5 text-xs text-white/80">Upgrade anytime: $49 once for lifetime access. No subscription, 30-day refund.</p>
+          </div>
+        </section>
       </main>
-      <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-6 pt-10 pb-8 text-xs text-muted">
-        <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
-          <div>
-            <Logo />
-            <p className="mt-3 max-w-[14rem]">Turn your best tweets into LinkedIn posts.</p>
-          </div>
-          <div className="space-y-2">
-            <div className="font-semibold text-ink">Product</div>
-            <a href="#voice" className="block">Voice DNA guide</a>
-            <a href="#how" className="block">How it works</a>
-            <a href="#pricing" className="block">Pricing</a>
-            <Link href="/signup?login=1" className="block">Log in</Link>
-          </div>
-          <div className="space-y-2">
-            <div className="font-semibold text-ink">Resources</div>
-            <Link href="/hook-checker" className="block">Hook Checker</Link>
-            <a href="#compare" className="block">What Reframe handles</a>
-          </div>
-          <div className="space-y-2">
-            <div className="font-semibold text-ink">Company</div>
-            <Link href="/about" className="block">About</Link>
-            <Link href="/contact" className="block">Contact</Link>
-            <a href={FOUNDER_X || "https://x.com"} className="block" target="_blank" rel="noreferrer">Built in public on X</a>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="block">{SUPPORT_EMAIL}</a>
-            <Link href="/privacy" className="block">Privacy</Link>
-            <Link href="/terms" className="block">Terms</Link>
-          </div>
-        </div>
-        <div className="mt-10 flex flex-wrap justify-between gap-2 border-t border-line pt-6 text-[11px]">
-          <span>© 2026 Reframe · reframepost.net</span>
-          <span>{COMPANY}</span>
-        </div>
+
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t border-line px-6 py-8 text-xs text-muted lg:px-8">
+        <span>© 2026 Reframepost · Chain Labs</span>
+        <nav className="flex flex-wrap gap-5">
+          <Link href="/about">About</Link>
+          <Link href="/contact">Contact</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <a href={FOUNDER_X} target="_blank" rel="noreferrer">X</a>
+        </nav>
+        <span>reframepost.net</span>
       </footer>
-    </>
+    </div>
   );
 }
