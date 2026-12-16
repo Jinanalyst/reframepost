@@ -116,3 +116,15 @@ test("pre-publish checks: numbers must come from the business facts; placeholder
   assert.ok(bad.some((c) => !c.ok && c.text.includes("500")));
   assert.ok(bad.some((c) => !c.ok && c.text.startsWith("Stock phrases")));
 });
+
+import { fixedTask } from "../lib/marketer/onboarding.ts";
+test("first week is calendar based and avoids repeating completed growth steps", () => {
+  const start = "2026-12-29";
+  assert.equal(fixedTask(start, start, true)?.done, true);
+  assert.equal(fixedTask(start, "2026-12-30", true, [12])?.done, true);
+  assert.equal(fixedTask(start, "2026-12-31", true, [11])?.target, "studio");
+  assert.equal(fixedTask(start, "2027-01-03", true)?.title, "Check conversions");
+  assert.equal(fixedTask(start, "2027-01-04", true)?.number, 7);
+  assert.equal(fixedTask(start, "2027-01-05", true), null);
+  assert.equal(fixedTask(start, "2027-01-05", false)?.target, "strategy");
+});
