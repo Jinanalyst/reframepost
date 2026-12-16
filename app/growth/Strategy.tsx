@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { reports } from "@/lib/growth-db";
-import { ideas, week, type Profile, type Idea } from "@/lib/growth";
+import { ideas, week, type Profile } from "@/lib/growth";
 import { aiConfigured, generate } from "@/lib/ai/provider";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import Draft from "./Draft";
+
 
 export async function coach(
   id: string,
@@ -53,7 +53,7 @@ export async function coach(
     return null;
   }
 }
-export default function Templates({ id, p, next }: { id: string; p: Profile; next: boolean }) {
+export default function Templates({ p, next }: { p: Profile; next: boolean }) {
   const plan = ideas(p, [], week() + Number(next));
   return (
     <>
@@ -63,7 +63,6 @@ export default function Templates({ id, p, next }: { id: string; p: Profile; nex
       </p>
       {plan.map((base, i) => {
         const { topic, hook, reason } = base;
-        const idea: Idea = base;
         return (
           <article className="card grid gap-4 p-6" key={i}>
             <div className="eyebrow">
@@ -85,7 +84,7 @@ export default function Templates({ id, p, next }: { id: string; p: Profile; nex
                 </div>
               ))}
             </dl>
-            <Draft id={id} idea={idea} paid={false} />
+            <a className="btn btn-dark" href={"/dashboard/marketer/studio?tweet=" + encodeURIComponent(hook.slice(0,500))}>Draft in Studio →</a>
           </article>
         );
       })}
