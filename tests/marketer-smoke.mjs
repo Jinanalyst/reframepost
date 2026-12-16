@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID, createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
+import { encode } from "next-auth/jwt";
 
 const db = await mysql.createConnection({
   host: "127.0.0.1", port: 33306, user: "root", password: "ci-only",
@@ -10,6 +11,11 @@ const db = await mysql.createConnection({
 });
 try {
   await db.query(`
+    CREATE TABLE users (id VARCHAR(36) PRIMARY KEY, email VARCHAR(255), name VARCHAR(255), role VARCHAR(10),
+      plan VARCHAR(20), paid_at DATETIME, polar_order_id VARCHAR(64), voice_samples JSON, slots JSON, timezone VARCHAR(64), created_at DATETIME);
+    INSERT INTO users (id,email,role,plan,timezone) VALUES ('free','free@example.com','user',NULL,'UTC'),('paid','paid@example.com','user','lifetime','UTC');
+    CREATE TABLE tweets (user_id VARCHAR(36));
+    CREATE TABLE drafts (id VARCHAR(36), user_id VARCHAR(36), hook TEXT, source_text TEXT, format VARCHAR(10), status VARCHAR(20), posted_at DATETIME);
     CREATE TABLE growth_profiles (user_id VARCHAR(36) PRIMARY KEY, profile JSON, started DATETIME, completed JSON);
     CREATE TABLE growth_links (id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36), draft_id VARCHAR(36), title VARCHAR(200), destination TEXT, created DATETIME);
     CREATE TABLE growth_events (id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36), link_id VARCHAR(36), kind VARCHAR(32), amount INT, visitor VARCHAR(64), at_time DATETIME);
@@ -48,6 +54,42 @@ try {
   const [events] = await db.query("SELECT kind FROM growth_events ORDER BY kind");
   assert.deepEqual(events.map(r=>r.kind),["Click","Signup"]);
   console.log("Verified shared link redirect, click recording and event replay");
+
+  // Local fixture sessions only. Never connect the test to an external account or provider.
+  const salt = "authjs.session-token";
+  for (const uid of ["free","paid"]) {
+    const session = await encode({salt, secret:process.env.AUTH_SECRET, token:{uid,email:uid+"@example.com"}});
+    const request = (path,method="GET",data) => fetch(base+path, {
+      method, redirect:"manual", body:JSON.stringify(data),
+      headers: {cookie:salt+"="+session,"content-type":"application/json"}
+    });
+    const profile = {
+      businessName:uid, website:"https://example.com", description:"A newsletter for independent business owners.",
+      audience:"founders", goals:"Sales", channels:["LinkedIn"], differentiation:"", tone:"", pastActivity:"",
+      weeklyFrequency:"3", painPoints:"Finding new customers"
+    };
+    assert.equal((await request("/api/marketer/profile","PUT",profile)).status,200);
+    for (const path of ["","/strategy","/analytics","/profile"]) {
+      const response = await request("/dashboard/marketer"+path);
+      assert.equal(response.status,200,uid+path);
+      const html = await response.text();
+      assert.doesNotMatch(html,/NEXT_HTTP_ERROR_FALLBACK|Application error/);
+      if (!path) assert.match(html,/Complete your business profile/);
+    }
+    await (await request("/dashboard/marketer")).text();
+    const [fixed] = await db.execute("SELECT id FROM marketer_tasks WHERE user_id=? AND source='fixed'",[uid]);
+    assert.equal(fixed.length,1);
+    assert.equal((await request("/api/marketer/tasks","PATCH",{id:fixed[0].id,status:"todo"})).status,200);
+    assert.equal((await request("/api/marketer/tasks","PATCH",{id:fixed[0].id,status:"skipped"})).status,404);
+    const old = await request("/growth?view=Conversions&days=30");
+    assert.equal(old.status,307);
+    assert.match(old.headers.get("location"),/marketer\/analytics\?view=Conversions&days=30/);
+    for (const feature of ["chat","strategy"]) {
+      // Paid reaches the missing-provider check. Free stops before any AI request.
+      assert.equal((await request("/api/marketer/"+feature,"POST",{})).status,uid==="free"?401:503);
+    }
+  }
+  console.log("Verified signed-in plan gates, profile saves, first-week tasks and legacy redirects");
 } finally {
   await db.end();
 }
