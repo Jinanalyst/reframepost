@@ -35,7 +35,7 @@ export default function HookCheckerPage() {
       </main>
 
       <footer className="mx-auto mt-16 flex max-w-6xl justify-between border-t border-line px-6 py-8 text-[11px] text-muted">
-        <span>© 2026 Reframe · reframepost.site</span><span>Built in public on <a className="text-brand underline" href="https://x.com">X</a></span>
+        <span>© 2026 Reframe · reframepost.net</span><span>Built in public on <a className="text-brand underline" href="https://x.com">X</a></span>
       </footer>
     </>
   );

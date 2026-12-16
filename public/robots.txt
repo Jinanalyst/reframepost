@@ -2,4 +2,4 @@ User-agent: *
 Content-Signal: search=yes, ai-train=no
 Allow: /
 
-Sitemap: https://reframepost.site/sitemap.xml
+Sitemap: https://reframepost.net/sitemap.xml

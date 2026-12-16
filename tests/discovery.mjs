@@ -1,7 +1,7 @@
 // Run against a production build with node tests/discovery.mjs [origin]
 import assert from "node:assert/strict";
 
-const site = "https://reframepost.site";
+const site = "https://reframepost.net";
 const base = process.argv[2] || "http://127.0.0.1:3000";
 async function get(path, accept = "*/*") {
   const response = await fetch(base + path, { headers: { accept }, redirect: "manual" });
@@ -14,7 +14,7 @@ const home = await get("/");
 console.log(home.headers.get("vary"), home.headers.get("link"));
 assert.match(home.headers.get("link") || "", /index\.md/);
 const html = await home.text();
-assert.match(html, /rel="canonical" href="https:\/\/reframepost\.site\/?"/);
+assert.match(html, /rel="canonical" href="https:\/\/reframepost\.net\/?"/);
 for (const path of ["about", "contact", "privacy", "terms"]) assert.ok(html.includes('href="/' + path + '"'));
 const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])["@graph"];
 for (const type of ["Organization", "WebSite", "SoftwareApplication", "FAQPage"])

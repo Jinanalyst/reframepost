@@ -194,7 +194,7 @@ export default function Home() {
           </div>
         </div>
         <div className="mt-10 flex flex-wrap justify-between gap-2 border-t border-line pt-6 text-[11px]">
-          <span>© 2026 Reframe · reframepost.site</span>
+          <span>© 2026 Reframe · reframepost.net</span>
           <span>{COMPANY}</span>
         </div>
       </footer>

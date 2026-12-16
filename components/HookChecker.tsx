@@ -98,7 +98,7 @@ export default function HookChecker() {
 
   const draft = (checked || tweet).trim();
   const shareText = result ? `My tweet hook scored ${result.score}/100 on Reframe's free Hook Checker. What's yours?` : "";
-  const shareHref = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent("https://reframepost.site/hook-checker")}`;
+  const shareHref = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent("https://reframepost.net/hook-checker")}`;
   const reframeHref = `/?tweet=${encodeURIComponent(draft)}#try`;
 
   return (
