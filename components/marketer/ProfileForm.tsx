@@ -30,8 +30,8 @@ export default function ProfileForm({ initial, first }: { initial: Profile; firs
       <span className="text-sm font-semibold">{label}{required && <span className="text-red-700"> *</span>}</span>
       <span className="block text-xs text-muted">{hint}</span>
       {rows === 1
-        ? <input className="field mt-1.5 !text-[15px]" value={p[k] as string} onChange={(e) => set(k, e.target.value as never)} required={required} />
-        : <textarea className="field mt-1.5 !text-[15px]" rows={rows} value={p[k] as string} onChange={(e) => set(k, e.target.value as never)} required={required} />}
+        ? <input className="field mt-1.5 !text-[15px]" value={p[k] as string ?? ""} onChange={(e) => set(k, e.target.value as never)} required={required} />
+        : <textarea className="field mt-1.5 !text-[15px]" rows={rows} value={p[k] as string ?? ""} onChange={(e) => set(k, e.target.value as never)} required={required} />}
     </label>
   );
 
@@ -44,6 +44,11 @@ export default function ProfileForm({ initial, first }: { initial: Profile; firs
       {field("description", "What you sell", "What it is, what it does, and the main problem it solves.", 3, true)}
       {field("audience", "Target audience", "Who buys it: role, situation, what they struggle with.", 3, true)}
       {field("goals", "Marketing goals", "e.g. First 100 users by March; 20 demo calls a month.", 2, true)}
+      {field("industry", "Industry", "", 1)}
+      {field("painPoints", "Customer pain points", "What gets in their way?", 2)}
+      {field("competitors", "Main competitors", "", 2)}
+      {field("callToAction", "Call to action", "What should readers do next?", 1)}
+      {field("weeklyFrequency", "Posts per week", "1 to 7", 1)}
       {field("differentiation", "What makes it different", "Why someone picks you over alternatives (including doing nothing).", 2)}
       <fieldset>
         <legend className="text-sm font-semibold">Channels you can use</legend>
