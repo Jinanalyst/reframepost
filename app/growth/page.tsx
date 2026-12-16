@@ -4,6 +4,9 @@ import { missions, periodRows, stats, week } from "@/lib/growth";
 import { profileOf, records } from "@/lib/growth-db";
 import ProfileSteps from "./ProfileSteps";
 import { complete } from "./actions";
+import Workspace from "@/components/Workspace";
+import Demo from "@/components/Demo";
+import Link from "next/link";
 import Logo from "@/components/Logo";
 import Strategy, { weekly } from "./Strategy";
 import Links from "./Links";
@@ -42,17 +45,24 @@ export default async function Growth({
     p = row?.profile;
   const view =
     p && nav.includes(q.view || "") ? q.view! : p ? "Overview" : "Settings";
+  if (view === "Create") {
+    if (paid) redirect("/dashboard");
+    return <Workspace user={user}><Demo /></Workspace>;
+  }
+  if (view === "Settings" && p)
+    return (
+      <Workspace user={user}>
+        <Link className="text-sm text-brand" href="/growth">← Growth overview</Link>
+        <ProfileSteps initial={p} />
+      </Workspace>
+    );
   if (view === "Settings")
     return (
       <>
         <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5">
-          <Logo href={p ? "/growth" : "/"} />
+          <Logo href="/" />
           <div className="flex items-center gap-4 text-sm">
-            {p ? (
-              <a className="font-medium text-brand" href="/growth">
-                Close
-              </a>
-            ) : paid ? (
+            {paid ? (
               <a className="text-brand" href="/dashboard">
                 Open editor
               </a>
@@ -75,11 +85,6 @@ export default async function Growth({
         </footer>
       </>
     );
-  const paths: Record<string, string> = {
-    Create: paid ? "/dashboard" : "/#try",
-    Calendar: paid ? "/dashboard/queue" : "/paywall",
-    "Voice DNA": paid ? "/dashboard#voice-panel" : "/#voice",
-  };
   const days =
     view === "Growth Coach"
       ? 7
@@ -142,36 +147,8 @@ export default async function Growth({
             ? " min"
             : "");
   return (
-    <div className="mx-auto grid max-w-[1360px] gap-5 px-4 py-6 lg:grid-cols-[225px_1fr] lg:gap-10 lg:px-8">
-      <aside className="min-w-0">
-        <div className="sticky top-6">
-          <div className="flex items-center justify-between px-2">
-            <Logo href="/growth" />
-            <form action={logOut}>
-              <button className="text-xs text-muted">Log out</button>
-            </form>
-          </div>
-          <nav className="mt-6 flex gap-1 overflow-x-auto lg:grid">
-            {nav.map((n) => (
-              <a
-                key={n}
-                href={paths[n] || href(n)}
-                aria-current={view === n ? "page" : undefined}
-                className="shrink-0 rounded-xl px-4 py-3 text-sm font-medium hover:bg-white aria-[current=page]:bg-ink aria-[current=page]:text-white"
-              >
-                {n}
-              </a>
-            ))}
-          </nav>
-          <a
-            className="mt-4 hidden px-4 text-sm text-brand lg:block"
-            href={paid ? "/dashboard/billing" : "/paywall"}
-          >
-            {paid ? "Account & connections" : "Explore lifetime access →"}
-          </a>
-        </div>
-      </aside>
-      <main className="grid min-w-0 grid-cols-1 content-start gap-6 pb-12 [overflow-wrap:anywhere]">
+    <Workspace user={user}>
+      <div className="grid min-w-0 grid-cols-1 content-start gap-6 pb-12 [overflow-wrap:anywhere]">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="eyebrow">
@@ -247,9 +224,9 @@ export default async function Growth({
               this rate.
             </p>
             <div className="flex flex-wrap gap-3">
-              <a className="btn btn-blue" href={paths.Create}>
+              <Link className="btn btn-blue" href={paid ? "/dashboard" : href("Create")}>
                 Create post →
-              </a>
+              </Link>
               <a className="btn" href={href("Conversions")}>
                 Record events
               </a>
@@ -368,7 +345,7 @@ export default async function Growth({
             })}
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </Workspace>
   );
 }
