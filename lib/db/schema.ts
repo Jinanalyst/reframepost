@@ -261,3 +261,97 @@ export const growthEvents=mysqlTable("growth_events",{
 export const growthReports=mysqlTable("growth_reports",{
  key:varchar("cache_key",{length:120}).primaryKey(),content:json("content").$type<string[]>().notNull()
 });
+
+// ---------- AI Marketer (every paid user) ----------
+
+/** What the AI Marketer knows about the user's business. Filled once, read on every AI call. */
+export const marketerProfiles = mysqlTable("marketer_profiles", {
+  userId: varchar("user_id", { length: 36 }).primaryKey(),
+  businessName: varchar("business_name", { length: 120 }).notNull().default(""),
+  website: varchar("website", { length: 255 }).notNull().default(""),
+  description: text("description").notNull(), // what it is and what it does
+  audience: text("audience").notNull(),
+  goals: text("goals").notNull(),
+  channels: json("channels").$type<string[]>().notNull(),
+  differentiation: text("differentiation").notNull(),
+  tone: varchar("tone", { length: 255 }).notNull().default(""),
+  pastActivity: text("past_activity").notNull(), // what they've tried and how it went, in their words
+  updatedAt: utc("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
+/** One generated marketing strategy. The newest row is the current one; older rows are history. */
+export const marketerPlans = mysqlTable("marketer_plans", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  strategy: json("strategy").notNull(), // lib/marketer/core.ts Strategy
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("marketer_plans_user_idx").on(t.userId, t.createdAt)]);
+
+/** One daily marketing task. `day` is the user's local date; (user, day, dedupe_key) is unique, so a task is never added twice. */
+export const marketerTasks = mysqlTable("marketer_tasks", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  dedupeKey: varchar("dedupe_key", { length: 191 }).notNull(),
+  category: varchar("category", { length: 20 }).notNull(), // opportunities|educate|engage|promote|review|custom
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  objective: varchar("objective", { length: 255 }).notNull(),
+  priority: varchar("priority", { length: 8 }).notNull(), // high|medium|low
+  channel: varchar("channel", { length: 40 }).notNull(),
+  action: text("action").notNull(), // suggested action, one or two sentences
+  actionKind: varchar("action_kind", { length: 20 }).notNull(), // draft_post|draft_reply|research|review
+  queries: json("queries").$type<string[]>(), // search terms for research tasks
+  status: varchar("status", { length: 8 }).notNull().default("todo"), // todo|done|skipped
+  completedAt: utc("completed_at"),
+  source: varchar("source", { length: 8 }).notNull().default("daily"), // daily|chat|manual
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [uniqueIndex("marketer_tasks_day_uq").on(t.userId, t.day, t.dedupeKey), index("marketer_tasks_user_idx").on(t.userId, t.day)]);
+
+/** Claimed before the daily tasks are generated, so two tabs never generate the same day twice. */
+export const marketerDays = mysqlTable("marketer_days", {
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
+
+/** AI Marketer chat history (role user|assistant). Assistant rows keep the actions it offered. */
+export const marketerMessages = mysqlTable("marketer_messages", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  role: varchar("role", { length: 10 }).notNull(),
+  content: text("content").notNull(),
+  actions: json("actions"),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("marketer_messages_user_idx").on(t.userId, t.createdAt)]);
+
+/**
+ * Content Studio: saved drafts. States: draft | approved | scheduled.
+ * Only the user's Approve click sets approved_at; any edit clears it. "Add to calendar" needs an approved LinkedIn post.
+ */
+export const marketerContent = mysqlTable("marketer_content", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  taskId: varchar("task_id", { length: 36 }),
+  source: varchar("source", { length: 10 }).notNull().default("studio"), // task|chat|studio: where the draft was written
+  sourceNote: text("source_note"), // the brief, or the post being replied to (shown above the draft)
+  kind: varchar("kind", { length: 10 }).notNull(), // post|reply|thread|email|other
+  channel: varchar("channel", { length: 40 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull().default(""),
+  text: text("text").notNull(),
+  status: varchar("status", { length: 10 }).notNull().default("draft"),
+  approvedAt: utc("approved_at"),
+  scheduledPostId: varchar("scheduled_post_id", { length: 36 }), // the LinkedIn queue row it created
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+  updatedAt: utc("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("marketer_content_user_idx").on(t.userId, t.updatedAt)]);
+
+/** AI Marketer usage per user per UTC day: calls, tokens and estimated cost. The limits read this table. */
+export const marketerUsage = mysqlTable("marketer_usage", {
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  calls: int("calls").notNull().default(0),
+  inputTokens: int("input_tokens").notNull().default(0),
+  outputTokens: int("output_tokens").notNull().default(0),
+  usd: double("usd").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
