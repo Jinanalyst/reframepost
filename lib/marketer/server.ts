@@ -230,12 +230,12 @@ export async function ensureToday(userId: string, tz: string) {
   if (!claimed) return { day, tasks: existing, generated: false, busy: true };
   try {
     const ctx = await buildContext(userId, tz);
-    const tasks = await aiParsed(userId, TASKS_SYSTEM, `${ctx}\n\nPlan today's ${TASKS_PER_DAY} tasks.`, (raw) => {
-      const t = parseTasks(raw, TASKS_PER_DAY);
-      return t.length >= 3 ? t : null;
-    });
     const slots = TASKS_PER_DAY - existing.filter(t => t.source === "fixed").length;
-    await insertTasks(userId, day, uniqueTasks(tasks, existing).slice(0, slots), "daily");
+    const tasks = await aiParsed(userId, TASKS_SYSTEM, `${ctx}\n\nPlan today's ${TASKS_PER_DAY} tasks.`, (raw) => {
+      const t = uniqueTasks(parseTasks(raw, TASKS_PER_DAY), existing);
+      return t.length >= slots ? t.slice(0, slots) : null;
+    });
+    await insertTasks(userId, day, tasks, "daily");
   } catch (e) {
     await db.delete(D).where(and(eq(D.userId, userId), eq(D.day, day)));
     throw e;
@@ -266,7 +266,7 @@ export async function regenerateToday(userId: string, tz: string) {
     `${ctx}\n\nThe user asked for a different plan for today. Plan ${replaced.length} new tasks (keep the category order, skip categories already done). Do not repeat these:\n${avoid}`,
     (raw) => {
       const t = uniqueTasks(parseTasks(raw, TASKS_PER_DAY), existing).slice(0, replaced.length);
-      return t.length ? t : null;
+      return t.length === replaced.length ? t : null;
     });
   // Generated first, swapped after: a failed AI call leaves today's plan as it was.
   await db.delete(T).where(and(eq(T.userId, userId), eq(T.day, day), eq(T.source, "daily"), eq(T.status, "todo")));
