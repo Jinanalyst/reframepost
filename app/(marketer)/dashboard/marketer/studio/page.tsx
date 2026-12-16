@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Studio from "@/components/marketer/Studio";
-import { requirePaidUser } from "@/lib/session";
+import { requireAccount, hasAccess } from "@/lib/session";
 import { linkedinStatus } from "@/lib/linkedin";
 import { nextFreeSlot, utcToLocal } from "@/lib/publish";
 import { DEFAULT_SLOTS, fmtDay, fmtTime } from "@/lib/slots";
@@ -10,7 +10,8 @@ import { getProfile, listContent, profileFacts, weekStrip } from "@/lib/marketer
 export const metadata = { title: "Content Studio — AI Marketer" };
 
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  const u = await requirePaidUser();
+  const u = await requireAccount();
+  if (!hasAccess(u)) redirect("/#try");
   const tz = u.timezone || "UTC";
   const profile = await getProfile(u.id);
   if (!profileReady(profile)) redirect("/dashboard/marketer/profile");
