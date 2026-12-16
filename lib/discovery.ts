@@ -2,13 +2,13 @@ import { COMPANY, SITE, SUPPORT_EMAIL } from "./site";
 
 export const summary = "Reframe helps founders turn tweets and threads into LinkedIn posts in their own voice, plan a week of content and track visits and signups.";
 export const pages = [
-  ["Reframe", "/", "Product overview, free demo, pricing and frequently asked questions"],
+  ["Reframe", "/", "Product overview, demo, pricing and frequently asked questions"],
   ["Hook Checker", "/hook-checker", "Score a tweet’s opening line and get three alternatives without signing in"],
   ["About", "/about", "How Reframe works and who operates it"],
   ["Contact", "/contact", "Product, billing and privacy support"],
   ["Privacy Policy", "/privacy", "How Reframe handles data"],
   ["Terms of Service", "/terms", "Account, payment and refund terms"],
-  ["Start free", "/signup", "Create an account or sign in"],
+  ["Sign up", "/signup", "Create an account or sign in"],
 ];
 const links = pages.map(([name, path, description]) =>
   `- [${name}](${SITE}${path}): ${description}`
@@ -41,8 +41,7 @@ ${summary}
 
 ## Plans
 
-- Free growth plan — business profile, weekly topic templates, 30 daily missions and up to five AI drafts per day.
-- Lifetime access — $49 once, with unlimited AI rewrites, Hook Lab, scheduling, analytics and a 30-day refund window.
+- Lifetime access — $100 once, with unlimited AI rewrites, Hook Lab, scheduling, analytics and a 30-day refund window.
 
 [Compare plans](${SITE}/#pricing) · [Frequently asked questions](${SITE}/#faq)
 

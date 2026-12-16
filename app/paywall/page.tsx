@@ -5,7 +5,7 @@ import { signOut } from "@/auth";
 import { currentUser, hasAccess } from "@/lib/session";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Unlock Reframe — $49 lifetime" };
+export const metadata = { title: "Unlock Reframe — $100 lifetime" };
 export const dynamic = "force-dynamic";
 
 const perks = ["Unlimited scheduled LinkedIn posts", "Unlimited AI rewrites, Hook Lab and post improvements", "Best tweets from X picked for you", "All future updates", "30-day refund, no questions"];
@@ -43,10 +43,10 @@ export default async function Paywall({ searchParams }: { searchParams: Promise<
 
         <div className="rounded-3xl border-2 border-ink bg-white p-7">
           <div className="flex items-center justify-between text-sm"><b>Lifetime</b><span className="chip bg-ink !px-2.5 !py-0.5 text-[9px] uppercase text-white">No subscription</span></div>
-          <div className="mt-5 flex items-end gap-2"><span className="font-display text-6xl font-bold">$49</span><span className="pb-2 text-xs text-muted">one-time</span></div>
+          <div className="mt-5 flex items-end gap-2"><span className="font-display text-6xl font-bold">$100</span><span className="pb-2 text-xs text-muted">one-time</span></div>
           <ul className="mt-6 space-y-2.5 text-sm text-muted">{perks.map((x) => <li key={x} className="flex gap-2"><span className="text-brand">✓</span>{x}</li>)}</ul>
           {ready ? (
-            <a href="/api/checkout" className="btn btn-blue btn-lg mt-7 w-full">Get lifetime access — $49</a>
+            <a href="/api/checkout" className="btn btn-blue btn-lg mt-7 w-full">Get lifetime access — $100</a>
           ) : (
             <button disabled className="btn btn-blue btn-lg mt-7 w-full">Checkout opens soon</button>
           )}
@@ -58,7 +58,7 @@ export default async function Paywall({ searchParams }: { searchParams: Promise<
           <p className="mt-4 text-center text-xs text-muted">Secure checkout by Polar · 30-day refund</p>
         </div>
       </div>
-      <p className="text-center text-xs text-muted"><Link href="/" className="hover:underline">← Back to the free demo</Link></p>
+      <p className="text-center text-xs text-muted"><Link href="/" className="hover:underline">← Back to the demo</Link></p>
     </main>
   );
 }

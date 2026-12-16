@@ -10,7 +10,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
       <div>
         <Logo />
         <h1 className="mt-8 text-5xl leading-[1.05] sm:text-6xl">Your best tweets deserve a second audience.</h1>
-        <p className="mt-6 text-lg text-muted">Start your 30-day growth plan free with Google. Optional upgrade for $49. Lifetime access, no subscription. 30-day refund.</p>
+        <p className="mt-6 text-lg text-muted">Sign in with Google to start your 30-day growth plan. Lifetime access is $100 once, no subscription. 30-day refund.</p>
         <div className="card mt-8 flex gap-3 p-5 text-sm text-muted">
           <span className="text-brand">⛨</span>
           <span>We post only through LinkedIn&apos;s official API. No auto-DMs, no auto-connects — your account stays safe.</span>

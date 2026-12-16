@@ -1,6 +1,6 @@
 # Reframe
 
-Turn your best tweets into LinkedIn posts, then schedule them. $49 one-time (Polar).
+Turn your best tweets into LinkedIn posts, then schedule them. $100 one-time (Polar).
 Stack: Next.js 15 (App Router) · Tailwind 4 · MySQL + Drizzle · Auth.js (Google) · Anthropic, NVIDIA and Groq · LinkedIn Posts API · Polar · Resend.
 
 ## AI routing
@@ -23,7 +23,7 @@ npm run dev
    `curl -fsS -H "Authorization: Bearer YOUR_CRON_SECRET" https://reframepost.site/api/cron/publish > /dev/null 2>&1`
    It posts due LinkedIn posts (atomic row claim, 3 retries with backoff) and runs the daily X sync.
    Approval rule: nothing posts without the user's "Approve & schedule" click (`drafts.approved_at`, migration 0003). Editing a post clears it, and the worker re-checks it right before every publish.
-6. Polar: product "Reframe Lifetime" ($49 one-time). Checkout link success URL `https://reframepost.site/onboarding`, return URL `https://reframepost.site/signup`. Webhook `https://reframepost.site/api/webhooks/polar`, format Raw, events `order.paid` + `order.refunded`; put the secret in `POLAR_WEBHOOK_SECRET`.
+6. Polar: product "Reframe Lifetime" ($100 one-time). Checkout link success URL `https://reframepost.site/onboarding`, return URL `https://reframepost.site/signup`. Webhook `https://reframepost.site/api/webhooks/polar`, format Raw, events `order.paid` + `order.refunded`; put the secret in `POLAR_WEBHOOK_SECRET`.
 7. LinkedIn app (Share on LinkedIn + Sign In with LinkedIn using OpenID Connect): redirect `https://reframepost.site/api/linkedin/callback`.
 8a. X app (OAuth 2.0, Web App): callback `https://reframepost.site/api/x/callback`, app permissions "Read and write" (only admins are ever asked for the write scopes).
 8. Google OAuth client: redirect `https://reframepost.site/api/auth/callback/google`.

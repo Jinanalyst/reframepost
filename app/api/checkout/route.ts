@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/session";
 
-// Sends the buyer to the Polar hosted checkout for "Reframe Lifetime" ($49 one-time).
+// Sends the buyer to the Polar hosted checkout for "Reframe Lifetime" ($100 one-time).
 export async function GET(req: NextRequest) {
   const base = process.env.POLAR_CHECKOUT_URL;
   if (!base) return NextResponse.redirect(new URL("/paywall?error=checkout", req.url));
