@@ -133,7 +133,7 @@ export default function Home() {
          ["Content Strategy","Get a weekly plan of topics, hooks, formats and CTAs that address your customers’ problems, built from your profile and best X posts."],
          ["Distribution","Draft each post in your Voice DNA. You approve it, and Reframe publishes it to LinkedIn through the official API."],
          ["Customer Acquisition","Each post gets a tracking link to your product page. Track clicks, visits, signups, inquiries and purchases per post."],
-         ["Optimization","Weekly coaching shows which tracked post won over 7, 30 or 90 days and suggests two experiments for next week."],
+         ["Optimization","Weekly coaching shows which tracked post won this week and suggests two experiments to test next. Compare results over 7, 30 or 90 days in Analytics."],
          ["Repeat the loop","Your tracked numbers feed next week’s plan. The 30-day growth plan gives you one mission a day to keep it going."]
         ].map(([label,copy],i)=><article key={label} className="card p-7"><span className="eyebrow">0{i+1}</span><h3 className="mt-6 text-xl">{label}</h3><p className="mt-3 text-sm leading-relaxed text-muted">{copy}</p></article>)}
         </div></section>
