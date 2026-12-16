@@ -12,7 +12,7 @@ export default async function MarketerLayout({ children }: { children: React.Rea
   const [profile, usage] = await Promise.all([getProfile(u.id), hasAccess(u) ? usageSummary(u.id) : null]);
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
-      <Sidebar profileReady={profileReady(profile)} usage={usage ? { usdMonth: usage.usdMonth, monthlyUsd: usage.limits.monthlyUsd, callsToday: usage.callsToday, dailyCalls: usage.limits.dailyCalls } : null} />
+      <Sidebar profileReady={hasAccess(u) ? profileReady(profile) : !!profile} usage={usage ? { usdMonth: usage.usdMonth, monthlyUsd: usage.limits.monthlyUsd, callsToday: usage.callsToday, dailyCalls: usage.limits.dailyCalls } : null} />
       <div className="min-w-0">{children}</div>
       <TimezoneSync stored={u.timezone || "UTC"} />
     </div>
