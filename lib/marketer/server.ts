@@ -1,4 +1,7 @@
 // AI Marketer: database and AI calls. Every query is scoped to the signed-in user's id.
+import { fixedTask } from "./onboarding";
+import { recentResults } from "@/lib/growth";
+import { tracking } from "@/lib/growth-db";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
@@ -31,12 +34,12 @@ const utcDay = () => new Date().toISOString().slice(0, 10);
 export async function getProfile(userId: string): Promise<Profile | null> {
   const r = (await db.select().from(P).where(eq(P.userId, userId)).limit(1))[0];
   if (!r) return null;
-  const { userId: _u, updatedAt: _t, ...p } = r;
+  const { userId: _u, updatedAt: _t, onboardingStart: _start, legacyCompleted: _history, ...p } = r;
   return { ...EMPTY_PROFILE, ...p, channels: p.channels ?? [] };
 }
 export async function saveProfile(userId: string, p: Profile) {
   const set = { ...p, updatedAt: new Date() };
-  await db.insert(P).values({ userId, ...set }).onDuplicateKeyUpdate({ set });
+  await db.insert(P).values({ userId, onboardingStart: new Date(), ...set }).onDuplicateKeyUpdate({ set });
 }
 export async function latestStrategy(userId: string) {
   const r = (await db.select().from(PL).where(eq(PL.userId, userId)).orderBy(desc(PL.createdAt)).limit(1))[0];
@@ -54,7 +57,8 @@ export async function buildContext(userId: string, tz: string): Promise<string> 
   const since14 = localDay(tz, new Date(Date.now() - 14 * 864e5));
   const since30 = new Date(Date.now() - 30 * 864e5);
   const sp = schema.scheduledPosts;
-  const [plan, tweets, liPosts, tasks, studio] = await Promise.all([
+  const now = Date.now();
+  const [plan, tweets, liPosts, tasks, studio, growth] = await Promise.all([
     latestStrategy(userId),
     db.select().from(schema.tweets).where(eq(schema.tweets.userId, userId)).orderBy(desc(schema.tweets.createdAt)).limit(200),
     db.select({ status: sp.status, at: sp.scheduledAt, postedAt: sp.postedAt, hook: schema.drafts.hook, text: schema.drafts.finalText })
@@ -63,6 +67,8 @@ export async function buildContext(userId: string, tz: string): Promise<string> 
     db.select({ day: T.day, title: T.title, category: T.category, status: T.status, channel: T.channel }).from(T)
       .where(and(eq(T.userId, userId), gte(T.day, since14))).orderBy(desc(T.day)).limit(80),
     db.select({ status: C.status, n: sql<number>`count(*)` }).from(C).where(eq(C.userId, userId)).groupBy(C.status),
+    db.select().from(schema.growthEvents).where(and(eq(schema.growthEvents.userId, userId),
+      gte(schema.growthEvents.at, new Date(now - 60 * 864e5)))),
   ]);
 
   const lines: string[] = ["BUSINESS CONTEXT", "", "Business profile:"];
@@ -72,6 +78,8 @@ export async function buildContext(userId: string, tz: string): Promise<string> 
     `- What it is: ${p.description}`,
     `- Target audience: ${p.audience}`,
     `- Goals: ${p.goals}`,
+    `- Industry: ${p.industry}; pain points: ${p.painPoints}; competitors: ${p.competitors}`,
+    `- Call to action: ${p.callToAction}; weekly posting frequency: ${p.weeklyFrequency}`,
     `- Available channels: ${p.channels.length ? p.channels.join(", ") : "(not given: suggest X and LinkedIn, the channels this app supports)"}`,
     `- Differentiation: ${p.differentiation || "(not given)"}`,
     `- Tone: ${p.tone || "(not given)"}`,
@@ -86,7 +94,7 @@ export async function buildContext(userId: string, tz: string): Promise<string> 
       ...(s.weeks[weekIdx] ? [`- This is ${s.weeks[weekIdx].week}: ${s.weeks[weekIdx].focus}`] : []));
   } else lines.push("", "Current strategy: none yet.");
 
-  lines.push("", "RECENT RESULTS");
+  lines.push("", "RECENT RESULTS", recentResults(growth, now));
   if (tweets.length) {
     const recent = tweets.filter((t) => t.createdAt >= since30);
     const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
@@ -174,6 +182,33 @@ export async function generateStrategy(userId: string, tz: string) {
 export const tasksFor = (userId: string, day: string) =>
   db.select().from(T).where(and(eq(T.userId, userId), eq(T.day, day))).orderBy(T.createdAt);
 
+/** Idempotent under concurrent page loads. A separate source protects these rows on regeneration. */
+export async function ensureFixedTask(userId: string, tz: string, day: string, paid: boolean) {
+  const [profile] = await db.select({ start: P.onboardingStart, completed: P.legacyCompleted })
+    .from(P).where(eq(P.userId, userId));
+  if (!profile) return;
+  const step = fixedTask(profile.start ? localDay(tz, profile.start) : day, day, paid, profile.completed ?? []);
+  if (!step) return;
+  const existing = await tasksFor(userId, day);
+  if (existing.some(t => t.source === "fixed") || existing.filter(t => t.source === "daily").length >= TASKS_PER_DAY) return;
+  let done = step.done;
+  if (!done && step.number === 2) {
+    const d = schema.drafts;
+    done = !!(await db.select({ id: d.id }).from(d).where(and(eq(d.userId, userId), eq(d.status, "posted"))).limit(1))[0];
+  }
+  if (!done && step.number === 3) {
+    const l = schema.growthLinks;
+    done = !!(await db.select({ id: l.id }).from(l).where(eq(l.userId, userId)).limit(1))[0];
+  }
+  await db.insert(T).values({
+    id: randomUUID(), userId, day, dedupeKey: "fixed-" + step.number, source: "fixed",
+    title: step.title, action: step.action, actionKind: "open", queries: [step.target],
+    description: step.number <= 7 ? "First week · Day " + step.number : "Daily practice",
+    priority: "high", channel: "LinkedIn", category: "custom", objective: step.title,
+    status: done ? "done" : "todo", completedAt: done ? new Date() : null
+  }).onDuplicateKeyUpdate({ set: { id: sql`${T.id}` } });
+}
+
 async function insertTasks(userId: string, day: string, list: TaskInput[], source: "daily" | "chat" | "manual") {
   for (const t of list) {
     // The unique (user, day, dedupe_key) index is the last guard: a duplicate is skipped, never added twice.
@@ -188,6 +223,7 @@ async function insertTasks(userId: string, day: string, list: TaskInput[], sourc
  */
 export async function ensureToday(userId: string, tz: string) {
   const day = localDay(tz);
+  await ensureFixedTask(userId, tz, day, true);
   const existing = await tasksFor(userId, day);
   if (existing.some((t) => t.source === "daily")) return { day, tasks: existing, generated: false };
   const claimed = affected(await db.execute(sql`INSERT IGNORE INTO marketer_days (user_id, day, created_at) VALUES (${userId}, ${day}, UTC_TIMESTAMP())`));
@@ -198,7 +234,8 @@ export async function ensureToday(userId: string, tz: string) {
       const t = parseTasks(raw, TASKS_PER_DAY);
       return t.length >= 3 ? t : null;
     });
-    await insertTasks(userId, day, uniqueTasks(tasks, existing), "daily");
+    const slots = TASKS_PER_DAY - existing.filter(t => t.source === "fixed").length;
+    await insertTasks(userId, day, uniqueTasks(tasks, existing).slice(0, slots), "daily");
   } catch (e) {
     await db.delete(D).where(and(eq(D.userId, userId), eq(D.day, day)));
     throw e;
@@ -397,6 +434,12 @@ export async function scheduleContent(userId: string, tz: string, slots: Paramet
         id: draftId, userId, format: null, hook, body, status: "scheduled", approvedAt: c.approvedAt,
         sourceText: `AI Marketer: ${c.title || "post"}`.slice(0, 4000), finalText: c.text,
       });
+      const ids = [...c.text.matchAll(/\/r\/([0-9a-f-]{36})/gi)]
+        .map(m => m[1]).filter(link => c.text.includes(tracking(link)));
+      if (ids.length) {
+        const l = schema.growthLinks;
+        await tx.update(l).set({ draftId }).where(and(eq(l.userId, userId), inArray(l.id, ids), sql`${l.draftId} IS NULL`));
+      }
       await tx.insert(schema.scheduledPosts).values({ id: postId, draftId, userId, scheduledAt: at });
     });
   } catch (e) {
