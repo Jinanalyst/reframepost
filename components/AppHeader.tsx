@@ -23,13 +23,13 @@ function Dot({ c }: { c: Conn }) {
 export default function AppHeader({ queued, x, linkedin, admin = false }: { queued: number; x: boolean; linkedin: boolean; admin?: boolean }) {
   const p = usePathname();
   const items: [string, string, number?][] = [
-    ["Overview", "/growth"], ["Create", "/dashboard"], ["Marketer", "/dashboard/marketer"], ["Hook Lab", "/dashboard/hook-lab"], ["Queue", "/dashboard/queue", queued], ["Calendar", "/dashboard/calendar"], ["Settings", "/dashboard/billing"],
+    ["Create", "/dashboard"], ["Marketer", "/dashboard/marketer"], ["Hook Lab", "/dashboard/hook-lab"], ["Queue", "/dashboard/queue", queued], ["Calendar", "/dashboard/calendar"], ["Settings", "/dashboard/billing"],
     ...(admin ? [["Autopilot", "/admin/autopilot"] as [string, string], ["Admin", "/admin"] as [string, string]] : []),
   ];
   return (
     <header className="border-b border-line bg-white">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-2.5">
-        <Logo size={22} href="/growth" />
+        <Logo size={22} href="/dashboard/marketer" />
         <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
           {items.map(([l, h, n]) => (
             <Link key={h} href={h} aria-current={p === h ? "page" : undefined}
