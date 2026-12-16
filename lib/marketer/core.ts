@@ -5,10 +5,11 @@ import { pricesFor } from "./config.ts";
 // ---------- types ----------
 
 export type Profile = {
+  industry?: string; painPoints?: string; competitors?: string; callToAction?: string; weeklyFrequency?: string;
   businessName: string; website: string; description: string; audience: string; goals: string;
   channels: string[]; differentiation: string; tone: string; pastActivity: string;
 };
-export const EMPTY_PROFILE: Profile = { businessName: "", website: "", description: "", audience: "", goals: "", channels: [], differentiation: "", tone: "", pastActivity: "" };
+export const EMPTY_PROFILE: Profile = { industry: "", painPoints: "", competitors: "", callToAction: "", weeklyFrequency: "", businessName: "", website: "", description: "", audience: "", goals: "", channels: [], differentiation: "", tone: "", pastActivity: "" };
 /** The Marketer needs at least these to say anything specific. */
 export const profileReady = (p: Profile | null | undefined): p is Profile =>
   !!p && p.description.trim().length >= 20 && p.audience.trim().length >= 5 && p.goals.trim().length >= 5;
