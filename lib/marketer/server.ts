@@ -284,8 +284,10 @@ export async function addTask(userId: string, tz: string, task: TaskInput, sourc
   return tasksFor(userId, day);
 }
 
-export async function setTaskStatus(userId: string, id: string, status: "todo" | "done" | "skipped") {
-  const r = await db.update(T).set({ status, completedAt: status === "done" ? new Date() : null }).where(and(eq(T.id, id), eq(T.userId, userId)));
+export async function setTaskStatus(userId: string, id: string, status: "todo" | "done" | "skipped", fixedOnly = false) {
+  const r = await db.update(T).set({ status, completedAt: status === "done" ? new Date() : null }).where(and(eq(T.id, id), eq(T.userId, userId),
+    fixedOnly ? eq(T.source, "fixed") : undefined,
+    status === "skipped" ? sql`${T.source} <> 'fixed'` : undefined));
   if (!affected(r)) throw new MarketerError("Task not found.", 404);
 }
 
