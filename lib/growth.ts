@@ -196,47 +196,36 @@ export function periodRows<T extends { at: Date }>(
 ) {
   return rows.filter((r) => +r.at >= end - days * 864e5 && +r.at < end);
 }
-export const missions = [
-  [
-    "Business Analysis & Setup",
-    "Describe the product",
-    "Choose one target segment",
-    "List recurring problems",
-    "Review alternatives",
-    "Choose one conversion goal",
-    "Save a writing sample",
-    "Pick a posting cadence",
-  ],
-  [
-    "Content Publishing",
-    "Select an X post",
-    "Draft a practical tip",
-    "Review every claim",
-    "Attach a tracking link",
-    "Publish an approved post",
-    "Reply to reader questions",
-    "Record impressions",
-  ],
-  [
-    "Performance Optimization",
-    "Compare posts at equal ages",
-    "Review click counts",
-    "Identify a topic to retest",
-    "Change only the hook",
-    "Publish the variation",
-    "Record new impressions",
-    "Compare formats",
-  ],
-  [
-    "Conversion Analysis & Growth Report",
-    "Check visit attribution",
-    "Reconcile signup events",
-    "Review inquiries",
-    "Verify first purchases",
-    "Compare calls to action",
-    "Identify missing data",
-    "Read the weekly report",
-    "Choose a new experiment",
-    "Plan next month",
-  ],
-];
+/** The model receives aggregate counts only, never visitor ids or tracking tokens. */
+export function recentResults(rows: Fact[], now: number) {
+  function summarize(end: number, days: number) {
+    const period = periodRows(rows, end, days);
+    if (!period.length) return "no recorded events";
+    const { "Published Posts": ignored, ...metrics } = stats(period, 0);
+    const counts = Object.fromEntries(events.map(kind => {
+      const matching = period.filter(r => r.kind === kind);
+      return [kind, matching.length ? matching.reduce((n, r) => n + r.amount, 0) : null];
+    }));
+    return JSON.stringify({ metrics, events: counts });
+  }
+  return [7, 30].map(days =>
+    "Tracking last " + days + " days: " + summarize(now, days) +
+    "\nPrevious " + days + " days: " + summarize(now - days * 864e5, days)
+  ).join("\n") + "\nNull means unavailable. Conversion Rate is matched visits to signups (%).";
+}
+
+export function growthTarget(view: string | undefined, days?: string, next?: string) {
+  const base = "/dashboard/marketer";
+  switch (view) {
+    case "Settings": return base + "/profile";
+    case "Content Strategy": return base + "/strategy" + (next === "1" ? "?next=1" : "");
+    case "Create": return base + "/studio";
+    case "Calendar": return base + "/studio#calendar";
+    case "Conversions":
+    case "Analytics":
+    case "Growth Coach":
+      return base + "/analytics?view=" + encodeURIComponent(view) +
+        (days && ["7", "30", "90"].includes(days) ? "&days=" + days : "");
+    default: return base;
+  }
+}
