@@ -18,10 +18,10 @@ export default function Links({
       {!data.urls.length && (
         <section className="card p-6">
           {paid
-            ? "In Create, generate a draft, open Add tracking link and enter your website URL. Approve the post to connect it to reporting."
-            : "Track links and website events with lifetime access. Your free plan includes missions and content ideas."}{" "}
-          <a className="text-brand" href={paid ? "/dashboard" : "/paywall"}>
-            {paid ? "Open Create" : "See plans"} →
+            ? "In Studio, generate a draft, open Add tracking link and enter your website URL. Approve the post to connect it to reporting."
+            : "Track links and website events with lifetime access. Your free plan includes tasks and content ideas."}{" "}
+          <a className="text-brand" href={paid ? "/dashboard/marketer/studio" : "/paywall"}>
+            {paid ? "Open Studio" : "See plans"} →
           </a>
         </section>
       )}
