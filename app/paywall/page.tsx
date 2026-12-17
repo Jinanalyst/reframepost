@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Logo from "@/components/Logo";
+import FounderPrice, { checkoutBtn } from "@/components/FounderPrice";
 import { signOut } from "@/auth";
 import { currentUser, hasAccess } from "@/lib/session";
 import { SUPPORT_EMAIL } from "@/lib/site";
@@ -41,14 +42,13 @@ export default async function Paywall({ searchParams }: { searchParams: Promise<
           </div>
         </div>
 
-        <div className="rounded-3xl border-2 border-ink bg-white p-7">
-          <div className="flex items-center justify-between text-sm"><b>Lifetime</b><span className="chip bg-ink !px-2.5 !py-0.5 text-[9px] uppercase text-white">No subscription</span></div>
-          <div className="mt-5 flex items-end gap-2"><span className="font-display text-6xl font-bold">$100</span><span className="pb-2 text-xs text-muted">one-time</span></div>
-          <ul className="mt-6 space-y-2.5 text-sm text-muted">{perks.map((x) => <li key={x} className="flex gap-2"><span className="text-brand">✓</span>{x}</li>)}</ul>
+        <div className="rounded-[20px] border border-ink bg-white p-7 sm:p-10">
+          <FounderPrice />
+          <ul className="mt-5 list-disc space-y-2.5 pl-5 text-sm text-muted marker:text-ink">{perks.map((x) => <li key={x}>{x}</li>)}</ul>
           {ready ? (
-            <a href="/api/checkout" className="btn btn-blue btn-lg mt-7 w-full">Get lifetime access — $100</a>
+            <a href="/api/checkout" className={checkoutBtn}>Claim a founder seat</a>
           ) : (
-            <button disabled className="btn btn-blue btn-lg mt-7 w-full">Checkout opens soon</button>
+            <button disabled className={checkoutBtn}>Checkout opens soon</button>
           )}
           {(!ready || sp.error) && (
             <p className="mt-3 text-center text-xs text-muted">

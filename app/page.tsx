@@ -3,6 +3,7 @@ import "./landing.css";
 import Logo from "@/components/Logo";
 import Demo from "@/components/Demo";
 import AgentGuide from "@/components/AgentGuide";
+import FounderPrice, { checkoutBtn } from "@/components/FounderPrice";
 import { summary } from "@/lib/discovery";
 import { COMPANY, SITE, SUPPORT_EMAIL } from "@/lib/site";
 
@@ -215,21 +216,15 @@ export default function Home() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="mx-auto max-w-3xl scroll-mt-6 px-5">
-          <div className="rounded-3xl bg-ink p-8 text-white sm:p-12">
-            <h2 className="text-4xl">Pay once. No subscription to cancel.</h2>
-            <div className="mt-6 flex items-end gap-3">
-              <span className="font-display text-6xl font-bold">$100</span>
-              <span className="pb-2 text-sm text-slate-300">one-time · lifetime access</span>
-            </div>
-            <ul className="my-8 grid gap-3 border-t border-white/20 pt-6 text-sm sm:grid-cols-2">
-              {perks.map((x) => <li key={x}><span className="mr-3 text-blue-300">✓</span>{x}</li>)}
+        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-6 px-5">
+          <h2 className="text-center text-4xl leading-tight sm:text-[52px]">Pay once. No subscription to cancel.</h2>
+          <div className="mx-auto mt-10 max-w-[520px] rounded-[20px] border border-ink bg-white p-7 sm:p-10">
+            <FounderPrice />
+            <ul className="mt-5 list-disc space-y-2.5 pl-5 text-base text-muted marker:text-ink">
+              {perks.map((x) => <li key={x}>{x}</li>)}
             </ul>
-            <div className="flex flex-wrap items-center gap-5">
-              <Link href="/signup?paywall=1" className="btn btn-blue btn-lg">Get Reframe for $100 →</Link>
-              <a href="#try" className="text-sm font-semibold text-white/90 hover:underline">Try the free demo first</a>
-            </div>
-            <p className="mt-5 text-xs text-slate-400">Secure checkout by Polar.</p>
+            <Link href="/signup?paywall=1" className={checkoutBtn}>Claim a founder seat</Link>
+            <a href="#try" className="mt-6 block text-center text-sm font-semibold text-[#1d3fbf] underline underline-offset-2">Or try the free demo first</a>
           </div>
         </section>
 
