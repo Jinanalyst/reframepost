@@ -54,7 +54,7 @@ const structuredData = {
   "@graph": [
     {
       ...publisher, "@type": "Organization", name: "Chain Labs", legalName: COMPANY,
-      alternateName: "체인랩스", url: SITE, email: SUPPORT_EMAIL,
+      alternateName: "체인랩스", url: SITE, email: SUPPORT_EMAIL, sameAs: [FOUNDER_X],
       description: "Chain Labs operates Reframe, a customer acquisition system for solo founders.",
       founder: { "@type": "Person", name: "@chainlabstory", sameAs: [FOUNDER_X] },
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, url: SITE + "/contact" },
