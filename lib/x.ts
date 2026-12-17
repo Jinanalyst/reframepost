@@ -7,10 +7,10 @@ import { logCall } from "@/lib/calls";
 const { xAccounts, tweets, apiUsage } = schema;
 export const X_SCOPES = "tweet.read users.read offline.access";
 /**
- * Admin only (X Autopilot): read scopes plus posting. Per docs.x.com (OAuth 2.0 scopes), "media" is the current name
- * of the upload scope and "media.write" its deprecated alias; X_MEDIA_SCOPE can switch back if X ever rejects it.
+ * Admin only (X Autopilot): read scopes plus posting. The media upload scope is "media.write": X's authorize page
+ * rejects unknown scopes such as "media" ("You weren't able to give access to the App"). X_MEDIA_SCOPE overrides it.
  */
-export const xWriteScopes = () => `${X_SCOPES} tweet.write ${process.env.X_MEDIA_SCOPE?.trim() || "media"}`;
+export const xWriteScopes = () => `${X_SCOPES} tweet.write ${process.env.X_MEDIA_SCOPE?.trim() || "media.write"}`;
 /** Does a granted scope string allow creating posts with images? */
 export const canPost = (scopes: string | null | undefined) => {
   const s = new Set((scopes ?? "").split(/\s+/));

@@ -14,7 +14,7 @@ X Autopilot은 관리자(ADMIN_EMAILS)만 쓸 수 있습니다. 다른 사람에
 3. **Billing**: pay-per-use 크레딧을 충전합니다. $5면 글 약 330개(링크 없는 글 $0.015)입니다. 콘솔에서 지출 한도도 걸어 두면 이중 안전장치가 됩니다.
    - 가격(2026-12-10 docs.x.com 기준): 글 작성 $0.015, **링크가 든 글 $0.20**, 글 읽기 $0.005/개, 이미지 alt text $0.005.
    - 가격은 `lib/autopilot/config.ts`에 있습니다. X가 가격을 바꾸면 이 파일의 숫자도 바꿔 주세요.
-4. 고객은 지금처럼 읽기 권한만 받습니다. 쓰기 권한(`tweet.write`, `media`)은 관리자가 연결할 때만 요청합니다.
+4. 고객은 지금처럼 읽기 권한만 받습니다. 쓰기 권한(`tweet.write`, `media.write`)은 관리자가 연결할 때만 요청합니다.
 
 ## 2. 데이터베이스 (배포 전에 한 번)
 
@@ -26,7 +26,7 @@ hPanel → 데이터베이스 → phpMyAdmin → Reframe DB → **SQL** 탭에 `
 |---|---|---|
 | `AUTOPILOT_DRY_RUN` | `true` | 테스트 모드. 정확히 `false`일 때만 실제로 게시됩니다. |
 | `AUTOPILOT_MONTHLY_CAP_USD` | `5` | 한 달 예상 지출 상한(글 + 결과 새로고침). 도달하면 멈추고 안내가 뜹니다. |
-| `X_MEDIA_SCOPE` | (비워 둠) | X 연결 시 "media" scope가 거부될 때만 `media.write`로 바꿉니다. |
+| `X_MEDIA_SCOPE` | (비워 둠) | 이미지 업로드 scope. 비워 두면 `media.write`를 씁니다. X가 `media`처럼 모르는 scope를 받으면 "You weren't able to give access to the App" 화면이 뜹니다. |
 
 이미 있어야 하는 값: `X_CLIENT_ID`, `X_CLIENT_SECRET`, `ADMIN_EMAILS`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `DATABASE_URL`, 그리고 AI 키(`GROQ_API_KEY` 등).
 환경 변수를 바꾼 뒤에는 앱을 다시 배포(Redeploy)하거나 재시작하세요.
@@ -66,4 +66,4 @@ curl -fsS -H "Authorization: Bearer 여기에_CRON_SECRET" https://reframepost.s
 ## 확인하지 못한 것
 
 - 이미지 alt text API(`POST /2/media/metadata`)의 요청 형식은 문서 페이지가 404여서 확인하지 못했습니다. alt text 저장이 실패해도 글은 올라가고, 서버 로그에 경고만 남습니다.
-- 업로드 권한 scope는 문서대로 `media`(구 이름 `media.write`)를 씁니다.
+- 업로드 권한 scope는 `media.write`를 씁니다. `media`로 요청하면 X가 연결을 거부합니다.
