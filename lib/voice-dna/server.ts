@@ -21,11 +21,24 @@ export class VoiceError extends Error {
   constructor(msg: string, public code: "need_more" | "x" | "no_x" | "ai" | "bad_input", public extra: Record<string, unknown> = {}) { super(msg); }
 }
 
+// Until migrations/0008_voice_dna.sql has run on the app's database, the Voice DNA tables don't exist. Reads then
+// behave as "no Voice DNA yet" so pages and draft generation keep working; the log says what to run.
+const MISSING_SCHEMA = new Set(["ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"]);
+let warnedMissing = false;
+const errCode = (e: unknown) => { const x = e as { code?: unknown; cause?: { code?: unknown } }; return String(x?.cause?.code ?? x?.code ?? ""); };
+async function tolerant<T>(read: () => Promise<T>, empty: T): Promise<T> {
+  try { return await read(); } catch (e) {
+    if (!MISSING_SCHEMA.has(errCode(e))) throw e;
+    if (!warnedMissing) { warnedMissing = true; console.error(`Voice DNA tables are missing (${errCode(e)}): run migrations/0008_voice_dna.sql on the database in DATABASE_URL.`); }
+    return empty;
+  }
+}
+
 export async function getProfile(userId: string): Promise<VoiceProfileRow | undefined> {
-  return (await db.select().from(voiceProfiles).where(eq(voiceProfiles.userId, userId)).limit(1))[0];
+  return tolerant(async () => (await db.select().from(voiceProfiles).where(eq(voiceProfiles.userId, userId)).limit(1))[0], undefined);
 }
 export async function getHistory(userId: string, limit = 30): Promise<HistoryRow[]> {
-  return db.select().from(voiceProfileHistory).where(eq(voiceProfileHistory.userId, userId)).orderBy(desc(voiceProfileHistory.createdAt)).limit(limit);
+  return tolerant(() => db.select().from(voiceProfileHistory).where(eq(voiceProfileHistory.userId, userId)).orderBy(desc(voiceProfileHistory.createdAt)).limit(limit), []);
 }
 
 type Reason = "analysis" | "manual" | "learned" | "revert";
@@ -195,5 +208,5 @@ export async function maybeLearn(userId: string) {
 
 /** Edits waiting for the next learning run. */
 export async function pendingEdits(userId: string) {
-  return db.$count(voiceEdits, and(eq(voiceEdits.userId, userId), isNull(voiceEdits.learnedAt)));
+  return tolerant(async () => db.$count(voiceEdits, and(eq(voiceEdits.userId, userId), isNull(voiceEdits.learnedAt))), 0);
 }
