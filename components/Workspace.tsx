@@ -6,6 +6,8 @@ import Sidebar from "@/components/Sidebar";
 import TimezoneSync from "@/components/TimezoneSync";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
+import { syncOnVisit } from "@/lib/x";
 export default async function Workspace({ user: u, children }: { user: User; children: React.ReactNode }) {
   const collapsed = (await cookies()).get("rf_sidebar_collapsed")?.value === "1";
   if (!hasAccess(u)) {
@@ -22,6 +24,8 @@ export default async function Workspace({ user: u, children }: { user: User; chi
     db.$count(schema.xAccounts, eq(schema.xAccounts.userId, u.id)),
     linkedinStatus(u.id),
   ]);
+  // New X posts (since_id only) when the user opens the app, at most once a day; runs after the page is sent.
+  if (xCount > 0) after(() => syncOnVisit(u.id).catch((e) => console.warn("visit sync failed", e instanceof Error ? e.message : e)));
   const exp = li.expiresAt?.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: u.timezone || "UTC" });
   return (
     <div className="min-h-screen lg:flex">

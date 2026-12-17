@@ -210,7 +210,7 @@ export default function Sidebar({ queued, x, linkedin, admin = false, paid, init
     ] },
     { id: "context", title: "Your context", items: [
       { href: "/growth?view=Settings", label: "Business Profile" },
-      { href: "/dashboard#voice-panel", label: "Voice DNA" },
+      { href: "/dashboard/voice", label: "Voice DNA" },
       { href: "/growth?view=Conversions", label: "Website tracking" },
       { href: "/dashboard/billing", label: "Usage & limits" },
     ] },

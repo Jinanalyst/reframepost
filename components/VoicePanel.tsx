@@ -75,7 +75,8 @@ const Step = ({ n, title, hint, children }: { n: number; title: string; hint: st
   </li>
 );
 
-export default function VoicePanel({saved,recent,suggestion,dismiss,initialOpen=false}:{saved:SavedVoice;recent:string[];suggestion:Suggestion|null;dismiss:()=>void;initialOpen?:boolean}) {
+/** dna: set once Voice DNA was learned (from X or pasted posts). It is then edited on /dashboard/voice and this panel shows a summary. */
+export default function VoicePanel({saved,recent,suggestion,dismiss,initialOpen=false,dna=null}:{saved:SavedVoice;recent:string[];suggestion:Suggestion|null;dismiss:()=>void;initialOpen?:boolean;dna?:{posts:number;source:string}|null}) {
   const [voice,setVoice]=useState(()=>readVoice(saved));
   const [samples,setSamples]=useState(voice.samples);
   const [profile,setProfile]=useState(voice.profile);
@@ -115,15 +116,18 @@ export default function VoicePanel({saved,recent,suggestion,dismiss,initialOpen=
         <h2 className="text-base font-semibold">Voice DNA <span className="font-normal text-muted">· how your posts sound</span></h2>
         <p className="mt-0.5 text-xs text-muted">Reframe copies how you write (tone, sentence length, habits), never what your samples say.</p>
         <p className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={`chip ${hasSamples ? "bg-[#E8F1FB] text-brand" : "bg-[#F4F4F0] text-[#3F444C]"}`}>{hasSamples ? `Learned from ${voice.samples.length} post${voice.samples.length===1?"":"s"}` : "Default voice"}</span>
+          <span className={`chip ${hasSamples || dna ? "bg-[#E8F1FB] text-brand" : "bg-[#F4F4F0] text-[#3F444C]"}`}>{dna ? `Learned from ${dna.posts} ${dna.source==="paste"?"pasted":"X"} posts` : hasSamples ? `Learned from ${voice.samples.length} post${voice.samples.length===1?"":"s"}` : "Default voice"}</span>
           <span className="text-[13px] font-semibold">{summary(voice.profile)}</span>
         </p>
       </div>
-      <button type="button" className={`btn ${hasSamples ? "" : "btn-blue"}`} aria-expanded={open} aria-controls="voice-editor" onClick={()=>setOpen(o=>!o)}>
-        {open ? "Close" : hasSamples ? "Edit voice" : "Set up my voice"}
-      </button>
+      {dna ? <a href="/dashboard/voice" className="btn">Edit Voice DNA</a> : <div className="flex flex-wrap gap-2">
+        <a href="/onboarding?step=1" className="btn btn-blue">Learn from my X posts</a>
+        <button type="button" className="btn" aria-expanded={open} aria-controls="voice-editor" onClick={()=>setOpen(o=>!o)}>
+          {open ? "Close" : hasSamples ? "Edit voice" : "Set it up by hand"}
+        </button>
+      </div>}
     </div>
-    {open && <fieldset id="voice-editor" disabled={busy} className="mt-5 grid gap-6 border-t border-line pt-5 lg:grid-cols-[1.25fr_1fr]">
+    {open && !dna && <fieldset id="voice-editor" disabled={busy} className="mt-5 grid gap-6 border-t border-line pt-5 lg:grid-cols-[1.25fr_1fr]">
       <ol className="space-y-6">
         <Step n={1} title="Show us how you write" hint="Paste up to 3 posts you wrote yourself. Your best-performing ones work best.">
           <div className="space-y-2">{[0,1,2].map(i=><textarea key={i} aria-label={"Your post "+(i+1)} className="field h-20 !text-sm" placeholder={"Your post "+(i+1)} maxLength={1500} value={samples[i]??""} onChange={e=>setSamples([0,1,2].map(k=>k===i?e.target.value:samples[k]??""))}/>)}</div>

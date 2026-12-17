@@ -1,7 +1,8 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { photosFromX } from "@/lib/image-check";
+import { logCall } from "@/lib/calls";
 
 const { xAccounts, tweets, apiUsage } = schema;
 export const X_SCOPES = "tweet.read users.read offline.access";
@@ -20,7 +21,7 @@ export const MANUAL_SYNCS_PER_DAY = 3;
 const API = "https://api.x.com/2";
 
 export class XError extends Error {
-  constructor(msg: string, public disconnected = false) { super(msg); }
+  constructor(msg: string, public disconnected = false, public rateLimited = false) { super(msg); }
 }
 export const xRedirectUri = () => `${process.env.NEXT_PUBLIC_SITE_URL}/api/x/callback`;
 
@@ -181,24 +182,47 @@ type ApiTweet = {
 };
 type ApiMedia = { media_key: string; type: string; url?: string; alt_text?: string };
 
-/** Fetches the user's own recent posts (no retweets/replies), only newer than the last sync. One page, max 100 (cost cap). */
+/** First import (no since_id yet): up to this many of the user's posts, in pages of 100. */
+export const FIRST_IMPORT_MAX = 200;
+
+/**
+ * Fetches the user's own posts (no retweets/replies). The first import reads up to FIRST_IMPORT_MAX posts; every later
+ * sync reads only posts newer than the last one (since_id), one page of max 100 (cost cap). The posts are stored in
+ * `tweets` and reused by top tweets and Voice DNA, so nothing is fetched twice.
+ */
 export async function syncX(userId: string) {
   const acct = await getAcct(userId);
   if (!acct) throw new XError("X not connected", true);
   try {
     const token = await accessToken(acct);
-    const qs = new URLSearchParams({
-      max_results: "100", exclude: "retweets,replies", "tweet.fields": "public_metrics,created_at,note_tweet,attachments",
-      expansions: "attachments.media_keys", "media.fields": "type,url,alt_text",
-    });
-    if (acct.newestTweetId) qs.set("since_id", acct.newestTweetId);
-    const res = await fetch(`${API}/users/${acct.xUserId}/tweets?${qs}`, { headers: { Authorization: `Bearer ${token}` } });
-    const j = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new XError("X rejected the token. Reconnect X.", true);
-    if (!res.ok) throw new XError(`X API error ${res.status}${j.title ? `: ${j.title}` : ""}`);
-    const data: ApiTweet[] = j.data ?? [];
-    const mediaByKey = new Map<string, ApiMedia>(((j.includes?.media ?? []) as ApiMedia[]).map((m) => [m.media_key, m]));
+    const first = !acct.newestTweetId;
+    const data: ApiTweet[] = [];
+    const mediaByKey = new Map<string, ApiMedia>();
+    let newest: string | undefined, next: string | undefined, requests = 0;
+    do {
+      const qs = new URLSearchParams({
+        max_results: "100", exclude: "retweets,replies", "tweet.fields": "public_metrics,created_at,note_tweet,attachments",
+        expansions: "attachments.media_keys", "media.fields": "type,url,alt_text",
+      });
+      if (acct.newestTweetId) qs.set("since_id", acct.newestTweetId);
+      if (next) qs.set("pagination_token", next);
+      const res = await fetch(`${API}/users/${acct.xUserId}/tweets?${qs}`, { headers: { Authorization: `Bearer ${token}` } });
+      requests++;
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new XError("X rejected the token. Reconnect X.", true);
+      if (res.status === 429) {
+        const reset = Number(res.headers.get("x-rate-limit-reset"));
+        const mins = reset ? Math.max(1, Math.ceil((reset * 1000 - Date.now()) / 60000)) : 15;
+        throw new XError(`X is limiting requests right now. Try again in about ${mins} minute${mins === 1 ? "" : "s"}.`, false, true);
+      }
+      if (!res.ok) throw new XError(`X API error ${res.status}${j.title ? `: ${j.title}` : ""}`);
+      data.push(...((j.data ?? []) as ApiTweet[]));
+      for (const m of (j.includes?.media ?? []) as ApiMedia[]) mediaByKey.set(m.media_key, m);
+      newest ??= j.meta?.newest_id as string | undefined; // the first page holds the newest post
+      next = j.meta?.next_token as string | undefined;
+    } while (first && next && data.length < FIRST_IMPORT_MAX);
     await countReads(userId, data.length);
+    await logCall(userId, "x_read", requests, data.length);
 
     const now = new Date();
     for (const t of data) {
@@ -212,7 +236,6 @@ export async function syncX(userId: string) {
       };
       await db.insert(tweets).values({ id: t.id, userId, createdAt: new Date(t.created_at), ...row }).onDuplicateKeyUpdate({ set: row });
     }
-    const newest = j.meta?.newest_id as string | undefined;
     await db.update(xAccounts).set({ lastSyncedAt: now, lastError: null, ...(newest ? { newestTweetId: newest } : {}) }).where(eq(xAccounts.userId, userId));
     if (data.length) await rescore(userId);
     return { fetched: data.length };
@@ -224,7 +247,19 @@ export async function syncX(userId: string) {
   }
 }
 
-/** Daily auto-sync: a few accounts per cron tick, oldest sync first. */
+/**
+ * New posts when the user opens the app, at most once a day. The day is claimed with one conditional UPDATE so
+ * parallel page loads never both call X. Returns null when it isn't due.
+ */
+export async function syncOnVisit(userId: string) {
+  const cutoff = new Date(Date.now() - 24 * 3600e3);
+  const r = await db.update(xAccounts).set({ lastSyncedAt: new Date() })
+    .where(and(eq(xAccounts.userId, userId), or(isNull(xAccounts.lastSyncedAt), lt(xAccounts.lastSyncedAt, cutoff))));
+  if (((r as unknown as [{ affectedRows?: number }])[0]?.affectedRows ?? 0) !== 1) return null;
+  return syncX(userId);
+}
+
+/** Daily auto-sync from cron, for every account (off by default: see X_CRON_SYNC). A few accounts per tick, oldest sync first. */
 export async function autoSyncDue(max = 3) {
   const cutoff = new Date(Date.now() - 24 * 3600e3);
   const due = await db.select({ userId: xAccounts.userId }).from(xAccounts)

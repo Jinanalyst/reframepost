@@ -7,7 +7,8 @@ import { syncX, tokenRow, xMe, xRedirectUri, xToken } from "@/lib/x";
 export async function GET(req: NextRequest) {
   const site = process.env.NEXT_PUBLIC_SITE_URL!;
   const fail = (why: string) => {
-    const r = NextResponse.redirect(`${site}/dashboard?error=${why}`);
+    // From onboarding: back there, where the user can paste posts instead.
+    const r = NextResponse.redirect(req.cookies.get("x_next")?.value === "onboarding" ? `${site}/onboarding?xerror=1` : `${site}/dashboard?error=${why}`);
     r.cookies.delete({ name: "x_state", path: "/api/x" }); r.cookies.delete({ name: "x_verifier", path: "/api/x" }); r.cookies.delete({ name: "x_next", path: "/api/x" });
     return r;
   };
@@ -26,13 +27,14 @@ export async function GET(req: NextRequest) {
     if (switched) await db.delete(schema.tweets).where(eq(schema.tweets.userId, u.id)); // different X account: start fresh
     const row = { xUserId: me.id, username: me.username, scopes: null as string | null, ...tokenRow(t), lastError: null, ...(switched ? { newestTweetId: null, lastSyncedAt: null } : {}) };
     await db.insert(schema.xAccounts).values({ userId: u.id, ...row }).onDuplicateKeyUpdate({ set: row });
-    // First sync right away (counts as today's automatic sync).
+    // First import right away (up to 200 posts; counts as today's sync). Top tweets and Voice DNA both read these rows.
     if (!prev || switched) await syncX(u.id).catch((e) => console.error("initial X sync failed", e));
   } catch (e) {
     console.error("X connect failed", e);
     return fail("x");
   }
-  const back = req.cookies.get("x_next")?.value === "autopilot" ? "/admin/autopilot?connected=x" : "/dashboard?connected=x";
+  const nxt = req.cookies.get("x_next")?.value;
+  const back = nxt === "autopilot" ? "/admin/autopilot?connected=x" : nxt === "onboarding" ? "/onboarding?connected=x" : "/dashboard?connected=x";
   const r = NextResponse.redirect(`${site}${back}`);
   r.cookies.delete({ name: "x_state", path: "/api/x" }); r.cookies.delete({ name: "x_verifier", path: "/api/x" }); r.cookies.delete({ name: "x_next", path: "/api/x" });
   return r;

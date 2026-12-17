@@ -22,8 +22,9 @@ function authorized(req: NextRequest) {
 async function handle(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const publish = await runDue(10);
-  // X auto-sync (once a day per user), a few accounts per tick; never blocks publishing.
-  const sync = process.env.X_CLIENT_ID ? await autoSyncDue(3).catch((e) => { console.error("auto sync failed", e); return null; }) : null;
+  // New X posts are fetched when the user opens the app (once a day, see syncOnVisit), so X reads are spent only on
+  // active users. X_CRON_SYNC=true brings back the daily sync of every account from cron. Never blocks publishing.
+  const sync = process.env.X_CLIENT_ID && process.env.X_CRON_SYNC === "true" ? await autoSyncDue(3).catch((e) => { console.error("auto sync failed", e); return null; }) : null;
   // Image files: deleted 7 days after posting (cancelled posts delete theirs right away).
   const images = await cleanupImages().catch((e) => { console.error("image cleanup failed", e); return null; });
   // X Autopilot (admin only): due approved X posts. Separate from LinkedIn; a failure here never blocks it.

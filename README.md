@@ -28,6 +28,16 @@ npm run dev
 8a. X app (OAuth 2.0, Web App): callback `https://reframepost.site/api/x/callback`, app permissions "Read and write" (only admins are ever asked for the write scopes).
 8. Google OAuth client: redirect `https://reframepost.site/api/auth/callback/google`.
 
+## Voice DNA
+Every LinkedIn version is written in the user's own voice, learned from their X posts.
+- Run `migrations/0008_voice_dna.sql` once before deploying (tables `voice_profiles`, `voice_profile_history`, `voice_edits`, `api_calls`). Same file as the earlier `0007_voice_dna.sql`; running it twice is harmless.
+- Onboarding (`/onboarding`): connect X (read-only) → first import of up to 200 own posts (no retweets/replies; link-only posts skipped) → "Learning how you write..." → side-by-side "Generic AI" vs "Your voice". Under 20 usable posts, or X failing/rate-limited: the user pastes 10+ posts instead.
+- Imported posts live in `tweets` and also feed Top tweets; later syncs use `since_id`, at most once a day when the user opens the app (`X_CRON_SYNC=true` restores the daily cron sync).
+- The full profile (`lib/voice-dna`) drives the rewrite prompt; it also keeps the simple voice settings (`users.voice_samples`, `lib/voice.ts`) in step, so `guard` and the Create page agree with it. "Remember this" on Create updates the profile too.
+- Banned phrases: `lib/voice-dna/banned.ts` (add one line to ban another). A hit triggers one regeneration, then a mechanical fix; the usual `guard` checks still run.
+- Learning: a post the user edited by hand and then approved stores generated vs final text; every 5 edits the profile is updated. `/dashboard/voice` shows the profile (editable), its history and "Undo this change".
+- Per-user API call log: `api_calls` (x_read, ai_rewrite, ai_voice_analyze, ai_voice_compare, ai_voice_learn per day).
+
 ## X Autopilot (admin only)
 `/admin/autopilot`: the admin approves a batch of X posts once and the existing cron publishes them on schedule. Everyone else gets a 404.
 - Run `migrations/0004_x_autopilot.sql` once before deploying. Reconnect X from the Autopilot page to grant `tweet.write` + `media`.

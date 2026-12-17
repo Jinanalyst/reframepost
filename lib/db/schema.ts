@@ -1,4 +1,5 @@
 import type { Format } from "../ai/formats"; // relative: drizzle-kit also loads this file
+import type { EditDiff, VoiceDna } from "../voice-dna/core";
 import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex, customType } from "drizzle-orm/mysql-core";
 
 // New tables use DATETIME holding UTC (Drizzle writes/reads them as UTC strings), so no
@@ -154,6 +155,53 @@ export const usage = mysqlTable("usage", {
   day: date("day", { mode: "string" }).notNull(),
   count: int("count").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.key, t.day] })]);
+
+// ---------- Voice DNA ----------
+
+/** One Voice DNA profile per user. `profile` is a VoiceDna (lib/voice/core.ts). */
+export const voiceProfiles = mysqlTable("voice_profiles", {
+  userId: varchar("user_id", { length: 36 }).primaryKey(),
+  profile: json("profile").$type<VoiceDna>().notNull(),
+  source: varchar("source", { length: 10 }).notNull().default("x"), // x | paste
+  postsAnalyzed: int("posts_analyzed").notNull().default(0),
+  analyzedAt: utc("analyzed_at").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/** Every change to a profile with the profile before and after it, so any change can be reverted. */
+export const voiceProfileHistory = mysqlTable("voice_profile_history", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  reason: varchar("reason", { length: 12 }).notNull(), // analysis | manual | learned | revert
+  summary: varchar("summary", { length: 1000 }).notNull().default(""),
+  beforeProfile: json("before_profile").$type<VoiceDna | null>(),
+  afterProfile: json("after_profile").$type<VoiceDna>().notNull(),
+  revertedAt: utc("reverted_at"),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("voice_history_user_idx").on(t.userId, t.createdAt)]);
+
+/** A generated post the user edited before approving. Used in batches of 5 to update the profile. */
+export const voiceEdits = mysqlTable("voice_edits", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  draftId: varchar("draft_id", { length: 36 }),
+  format: varchar("format", { length: 10 }),
+  generatedText: text("generated_text").notNull(),
+  finalText: text("final_text").notNull(),
+  diff: json("diff").$type<EditDiff>(),
+  claimToken: varchar("claim_token", { length: 36 }),
+  learnedAt: utc("learned_at"),
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("voice_edits_user_idx").on(t.userId, t.learnedAt, t.createdAt)]);
+
+/** API call log per user per day (X reads, AI calls). */
+export const apiCalls = mysqlTable("api_calls", {
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: varchar("kind", { length: 30 }).notNull(),
+  calls: int("calls").notNull().default(0),
+  units: int("units").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.userId, t.day, t.kind] })]);
 
 export const webhookEvents = mysqlTable("webhook_events", {
   id: varchar("id", { length: 128 }).primaryKey(),

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { rewrite } from "@/lib/ai/rewrite";
 import { currentUser, hasAccess } from "@/lib/session";
 import { getTweet, markUsed, stripLinks } from "@/lib/x";
+import { getProfile } from "@/lib/voice-dna/server";
+import { logCall } from "@/lib/calls";
 
 import {objectives,objectiveFor} from "@/lib/growth";
 const Body = z.object({
@@ -50,9 +52,13 @@ async function handle(req: NextRequest) {
 
   try {
     const business=(await profileOf(user.id))?.profile;
-    const { outputs, versions, fallback, objective, cta } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business?objectiveFor(business):undefined)});
+    // Voice DNA (when learned) shapes every version, on top of the simple voice settings.
+    const dna=(await getProfile(user.id))?.profile ?? null;
+    let calls=0;
+    const { outputs, versions, fallback, objective, cta } = await rewrite(tweet, user.voiceSamples ?? [], parsed.data.variation ?? 0,{business,objective:parsed.data.objective??(business?objectiveFor(business):undefined),dna,onCall:()=>{calls++;}})
+      .finally(()=>logCall(user.id,"ai_rewrite",calls));
     if (tweetId) await markUsed(user.id, tweetId);
-    return NextResponse.json({ outputs, versions, fallback, source: tweet, objective, cta });
+    return NextResponse.json({ outputs, versions, fallback, source: tweet, objective, cta, voice: !!dna });
   } catch (e) {
     console.error("rewrite generation failed", e);
     return NextResponse.json({ error: "Couldn't generate right now. Try again." }, { status: 502 });

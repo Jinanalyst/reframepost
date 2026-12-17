@@ -28,6 +28,8 @@ test("Lifetime AI tools work beyond 50 requests and never consume anonymous allo
     "@/lib/content":{angles:["Direct"],contentScore:()=>({metrics:[]}),parseOptions:()=>[{angle:"Improved"}]},
     "@/lib/voice":{readVoice:()=>({}),rules:""},
     "@/lib/x":{stripLinks:(s:string)=>s},
+    "@/lib/voice-dna/server":{getProfile:async()=>undefined},
+    "@/lib/calls":{logCall:async()=>{}},
     "@/lib/demo":{DEMO_COOKIE:"rf_demo",DEMO_MAX_INPUT:500,demoReserve:exhausted,demoRemaining:async()=>0,demoRewrite:async()=>({text:"Test draft"})},
     "@/lib/hook":{HOOK_MAX_INPUT:280,hookReserve:exhausted,hookRemaining:async()=>0,checkHook:async()=>({score:80})},
   };

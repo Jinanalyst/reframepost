@@ -52,8 +52,10 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, business }: {
+export default function Reframer({ savedVoice, voiceDna = null, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, business }: {
   savedVoice: SavedVoice; accountId:string;
+  /** Voice DNA summary when learned (lib/voice-dna). */
+  voiceDna?: { posts: number; source: string } | null;
   /** From the Business Profile: the objective its main goal maps to, and the website for tracking links. */
   business?: { fromGoal: Objective | null; website: string } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
@@ -65,6 +67,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   const [suggestion,suggest]=useState<Suggestion|null>(null);
   const seen=useRef(new Set<Format>());
   const baseline=useRef<Out|null>(null);
+  const typed=useRef(new Set<Format>()); // formats the user edited by hand: Voice DNA learns only from those
   function finishEdit(){
     setEditing(!editing);
     if(!editing || !baseline.current || !text.trim() || seen.current.has(tab)) return;
@@ -124,6 +127,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     setFallback(result.fallback||[]);
   },[accountId]);
   const [copied, setCopied] = useState(false);
+  const [inVoice, setInVoice] = useState(false);
 
   // A reframed tweet is marked used and drops out of its list on refresh: keep the picked one in its place so it stays "Selected".
   const listFor = (kind: ListTab) => {
@@ -144,7 +148,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
-    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); setFallback(j.fallback??[]); setUsed(j.objective??null); setVariation(v); setText(j.outputs[tab]);
+    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); typed.current.clear(); setInVoice(!!j.voice); setFallback(j.fallback??[]); setUsed(j.objective??null); setVariation(v); setText(j.outputs[tab]);
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
@@ -190,7 +194,8 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
       form.append("files", im.file);
       return { source: "upload", file: form.getAll("files").length - 1, alt: im.alt };
     });
-    form.append("payload", JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, when, images: refs, approve: true }));
+    // `generated` = the AI's text before the user's own edits: Voice DNA learns from what they changed.
+    form.append("payload", JSON.stringify({ sourceText: src.text, tweetId: src.tweetId, format: tab, text, generated: typed.current.has(tab) ? baseline.current?.[tab] : undefined, when, images: refs, approve: true }));
     const r = await fetch("/api/schedule", { method: "POST", body: form }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy("");
@@ -240,7 +245,7 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
   return (
     <div className="mt-7 flex flex-wrap items-start gap-6">
       <ObjectivePicker value={objective} onChange={setObjective} fromGoal={business?.fromGoal ?? null}/>
-      <VoicePanel saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
+      <VoicePanel dna={voiceDna} saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
         <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line px-2">
@@ -343,12 +348,12 @@ export default function Reframer({ savedVoice, accountId, nextSlot, nextSlotLoca
               {fallback.includes(tab) && <p className="mb-3 text-sm text-amber-900">This format failed the checks. Showing a draft from another format instead.</p>}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
-                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}</div></div>
+                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}{inVoice && <> · <a href="/dashboard/voice" className="font-semibold text-brand hover:underline">in your voice</a></>}</div></div>
                 <button type="button" onClick={finishEdit} aria-pressed={editing}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30">{editing ? "Done" : "Edit"}</button>
               </div>
               {editing ? (
-                <textarea aria-label="Edit LinkedIn post" className="mt-4 h-72 w-full rounded-xl border border-line px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-brand" value={text} onChange={(e) => {setText(e.target.value);setOut({...out,[tab]:e.target.value});}} />
+                <textarea aria-label="Edit LinkedIn post" className="mt-4 h-72 w-full rounded-xl border border-line px-3.5 py-3 text-sm leading-relaxed outline-none focus:border-brand" value={text} onChange={(e) => {setText(e.target.value);setOut({...out,[tab]:e.target.value});typed.current.add(tab);}} />
               ) : (<>
                 <p className="mt-4 whitespace-pre-line break-words text-sm font-semibold leading-relaxed">{hook}</p>
                 {body && (<>

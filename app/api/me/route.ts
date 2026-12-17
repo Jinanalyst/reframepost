@@ -3,6 +3,9 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { currentUser, hasAccess } from "@/lib/session";
+import { readVoice } from "@/lib/voice";
+import { dnaWithSimple } from "@/lib/voice-dna/core";
+import { getProfile, saveProfile } from "@/lib/voice-dna/server";
 
 const samples = z.array(z.string().max(1500)).max(3);
 const Body = z.object({
@@ -26,5 +29,11 @@ export async function PATCH(req: NextRequest) {
       b.data.voiceSamples = {...u.voiceSamples, samples:b.data.voiceSamples};
   }
   await db.update(schema.users).set(b.data).where(eq(schema.users.id, u.id));
+  // A habit saved in the simple settings (e.g. "Remember this: skip emoji") also updates the Voice DNA profile.
+  if (b.data.voiceSamples && !Array.isArray(b.data.voiceSamples)) {
+    const dna = await getProfile(u.id);
+    const next = dna && dnaWithSimple(dna.profile, readVoice(u.voiceSamples ?? null).profile, b.data.voiceSamples.profile);
+    if (next) await saveProfile(u.id, next, "manual", { syncSimple: false });
+  }
   return NextResponse.json({ ok: true });
 }

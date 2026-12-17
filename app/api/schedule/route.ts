@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { links, attachLinks } from "@/lib/growth-db";
@@ -12,6 +12,7 @@ import { getTweet } from "@/lib/x";
 import { ImageInputError, MAX_ALT, MAX_IMAGES } from "@/lib/image-check";
 import { deleteImages, prepareImages, saveImages, type PreparedImage } from "@/lib/images";
 import { CalendarError, cancel } from "@/lib/calendar/server";
+import { maybeLearn, recordEdit } from "@/lib/voice-dna/server";
 
 export const maxDuration = 60; // Post now uploads up to 4 images before creating the post
 
@@ -65,6 +66,8 @@ const Create = z.object({
   images: z.array(ImageRef).max(MAX_IMAGES).default([]),
   // Sent only by the "Approve & schedule" / "Approve & post now" buttons. Nothing is queued without it.
   approve: z.literal(true),
+  // The AI-generated text before the user's own edits (Voice DNA learns from the difference). Never posted.
+  generated: z.string().max(4000).optional(),
 });
 
 async function readCreate(req: NextRequest): Promise<{ data: unknown; files: File[] } | null> {
@@ -106,6 +109,13 @@ export async function POST(req: NextRequest) {
     await attachLinks(tx,u.id,draftId,b.data.text);
     await saveImages(tx, draftId, u.id, images);
     await tx.insert(sp).values({ id, draftId, userId: u.id, scheduledAt: at });
+  });
+  // Learn from edits: store what the user changed and, every 5 edits, update their Voice DNA. Runs after the response.
+  const generated = b.data.generated;
+  if (generated) after(async () => {
+    try {
+      if (await recordEdit(u.id, { draftId, format: b.data.format, generated, final: b.data.text })) await maybeLearn(u.id);
+    } catch (e) { console.error("voice learning failed", e instanceof Error ? e.message : e); }
   });
 
   if (b.data.when.type !== "now") return NextResponse.json({ ok: true, id, scheduledAt: at.toISOString(), images: images.length });

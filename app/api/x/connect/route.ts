@@ -10,7 +10,8 @@ export async function GET(req: NextRequest) {
   const u = await currentUser();
   if (!u) return NextResponse.redirect(`${site}/signup`);
   if (!hasAccess(u)) return NextResponse.redirect(`${site}/paywall`);
-  if (!process.env.X_CLIENT_ID) return NextResponse.redirect(`${site}/dashboard?error=x_config`);
+  if (!process.env.X_CLIENT_ID)
+    return NextResponse.redirect(req.nextUrl.searchParams.get("next") === "onboarding" ? `${site}/onboarding?xerror=1` : `${site}/dashboard?error=x_config`);
   const state = randomBytes(16).toString("hex");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -24,7 +25,9 @@ export async function GET(req: NextRequest) {
   res.cookies.set("x_state", state, opts);
   res.cookies.set("x_verifier", verifier, opts);
   // Where to land afterwards: only a fixed internal page, never a URL from the request.
-  if (isAdmin(u) && req.nextUrl.searchParams.get("next") === "autopilot") res.cookies.set("x_next", "autopilot", opts);
+  const next = req.nextUrl.searchParams.get("next");
+  if (isAdmin(u) && next === "autopilot") res.cookies.set("x_next", "autopilot", opts);
+  else if (next === "onboarding") res.cookies.set("x_next", "onboarding", opts);
   else res.cookies.delete({ name: "x_next", path: "/api/x" });
   return res;
 }

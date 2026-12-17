@@ -11,6 +11,7 @@ import { MANUAL_SYNCS_PER_DAY, recentTweets, topTweets } from "@/lib/x";
 import { canUseAutopilot } from "@/lib/autopilot/core";
 import { profileOf } from "@/lib/growth-db";
 import { objectiveFor } from "@/lib/growth";
+import { getProfile } from "@/lib/voice-dna/server";
 
 export const metadata = { title: "Reframe — dashboard" };
 const ERRORS: Record<string, string> = { x: "Couldn't connect X. Try again.", x_config: "X isn't configured yet (X_CLIENT_ID missing)." };
@@ -29,11 +30,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const u = await requirePaidUser();
   const sp = await searchParams;
   const tz = u.timezone || "UTC";
-  const [x, li, n, bp] = await Promise.all([
+  const [x, li, n, bp, dna] = await Promise.all([
     db.select().from(schema.xAccounts).where(eq(schema.xAccounts.userId, u.id)).limit(1).then((r) => r[0]),
     linkedinStatus(u.id),
     nextFreeSlot(u.id, u.slots, tz),
     profileOf(u.id).then((r) => r?.profile).catch(() => undefined),
+    getProfile(u.id).catch(() => undefined),
   ]);
   const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
   // "Send to LinkedIn" from X Autopilot (admin only): open that X post in the Paste tab.
@@ -56,7 +58,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Link href="/dashboard/hook-lab" className="btn btn-blue">Open Hook Lab →</Link>
       </div>
       {sp.error && ERRORS[sp.error] && <p role="alert" className="mt-4 text-sm text-red-700">{ERRORS[sp.error]}</p>}
-      <Reframer savedVoice={u.voiceSamples} accountId={u.id}
+      <Reframer savedVoice={u.voiceSamples} voiceDna={dna ? { posts: dna.postsAnalyzed, source: dna.source } : null} accountId={u.id}
         tz={tz}
         nextSlot={nextSlot}
         nextSlotLocal={n ? utcToLocal(n, tz) : null}
