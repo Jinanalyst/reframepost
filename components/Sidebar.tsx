@@ -105,7 +105,7 @@ export default function Sidebar({ drafts, x, linkedin, admin = false, paid, init
           </nav>
           <details className="group border-t border-line px-1 pt-3">
             <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2 text-[13px] text-muted hover:bg-black/[0.04] [&::-webkit-details-marker]:hidden">
-              <span className="truncate">Workspace: <span className="font-semibold text-ink">{workspace}</span></span>
+              <span className="min-w-0 py-1 leading-snug">Workspace: <span className="font-semibold text-ink">{workspace}</span></span>
               <span aria-hidden="true" className="transition group-open:rotate-180">⌃</span>
             </summary>
             <div className="mt-1 px-1">
