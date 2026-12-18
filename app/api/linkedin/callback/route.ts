@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
     const err = e as { code?: string; cause?: { code?: string } };
     return fail(`db_${err.cause?.code ?? err.code ?? "error"}`, e);
   }
-  const res = NextResponse.redirect(`${site}${u.slots ? "/dashboard/queue?connected=linkedin" : "/onboarding?step=3"}`);
+  const res = NextResponse.redirect(`${site}${u.slots ? "/app/settings?tab=accounts&connected=linkedin" : "/onboarding?step=3"}`);
   res.cookies.delete("li_state");
   return res;
 }

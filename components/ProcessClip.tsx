@@ -75,7 +75,7 @@ export default function ProcessClip() {
 
   return (
     <div ref={box} className="relative w-full overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_20px_60px_-20px_rgba(17,20,25,.18)]" style={{ aspectRatio: `${W} / ${H}` }}
-      role="img" aria-label="A tweet becomes a LinkedIn post: the top tweet of the week is picked, Reframe rewrites it for LinkedIn, the user clicks Approve & schedule, and it appears in the queue and posts at 8:30 AM.">
+      role="img" aria-label="A tweet becomes a LinkedIn post: the top tweet of the week is picked, Reframe rewrites it for LinkedIn, the user clicks Approve & schedule, and it appears on the schedule and posts at 8:30 AM.">
       <div aria-hidden="true" className="absolute left-0 top-0 origin-top-left select-none" style={{ width: W, height: H, transform: `scale(${scale})` }}>
         {/* Window bar with the current step */}
         <div className="flex items-center gap-3 border-b border-line bg-[#FAFAF8] px-4" style={{ height: BAR }}>
@@ -132,9 +132,9 @@ export default function ProcessClip() {
             <div className={`absolute ${narrow ? "bottom-[76px]" : "bottom-5"} left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-2 text-[12px] font-semibold text-white shadow-lg ${fade(toast, "translate-y-2")}`}>Scheduled for Tue 8:30 AM</div>
           </div>
 
-          {/* 4. Queue */}
+          {/* 4. Schedule */}
           <div className={`absolute inset-0 p-6 ${fade(queue, "translate-y-3")}`}>
-            <div className="flex items-baseline justify-between"><span className="font-display text-xl font-bold">Queue</span><span className="text-[11px] text-muted">Only approved posts go out</span></div>
+            <div className="flex items-baseline justify-between"><span className="font-display text-xl font-bold">Schedule</span><span className="text-[11px] text-muted">Only approved posts go out</span></div>
             <div className="mt-4 space-y-2.5">
               {[
                 { day: "Tue", time: "8:30 AM", text: HOOK.replace("\n", " "), first: true },

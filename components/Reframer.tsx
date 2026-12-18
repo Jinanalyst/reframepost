@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {objectiveInfo, type Objective} from "@/lib/growth";
 import ObjectivePicker from "./ObjectivePicker";
-import {makeLink} from "@/app/growth/actions";
+import {makeLink} from "@/components/growth/actions";
 import HookLab from "./HookLab";
 import DraftLab from "./DraftLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
@@ -119,18 +119,6 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   const [syncMsg, setSyncMsg] = useState(x?.error ?? "");
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
-  useEffect(()=>{
-    if(!new URLSearchParams(location.search).has("strategy"))return;
-    const key="growthDraft:"+accountId;
-    const raw=sessionStorage.getItem(key);
-    if(!raw)return;
-    sessionStorage.removeItem(key);
-    const result=JSON.parse(raw);
-    setSrcTab("paste");setTweet(result.source);setSrc({text:result.source});
-    setTab(result.format);setText(result.text);setObjective(result.objective);setUsed(result.objective&&objectiveInfo[result.objective as Objective]?result.objective:null);
-    setOut({...result.outputs,[result.format]:result.text});baseline.current=result.outputs;
-    setFallback(result.fallback||[]);
-  },[accountId]);
   const [copied, setCopied] = useState(false);
   const [inVoice, setInVoice] = useState(false);
 

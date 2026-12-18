@@ -3,7 +3,7 @@ import { hasAccess, requireUser } from "@/lib/session";
 import { RANGES, type RangeDays } from "@/lib/analytics/core";
 import { fmtStat, growthReport } from "@/lib/growth-report";
 import Analytics from "@/components/analytics/Analytics";
-import Links from "@/app/growth/Links";
+import Links from "@/components/growth/Links";
 
 export const metadata = { title: "Results — Reframe" };
 

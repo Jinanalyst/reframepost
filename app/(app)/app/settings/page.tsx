@@ -7,8 +7,8 @@ import { linkedinStatus } from "@/lib/linkedin";
 import { linkedinError } from "@/lib/linkedin-errors";
 import { growthReport } from "@/lib/growth-report";
 import { getHistory, getProfile, pendingEdits } from "@/lib/voice-dna/server";
-import ProfileSteps from "@/app/growth/ProfileSteps";
-import Links from "@/app/growth/Links";
+import ProfileSteps from "@/components/growth/ProfileSteps";
+import Links from "@/components/growth/Links";
 import VoiceSettings from "@/components/voice/VoiceSettings";
 import Toast from "@/components/Toast";
 

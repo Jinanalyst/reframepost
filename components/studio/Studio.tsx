@@ -1,5 +1,5 @@
 "use client";
-import { makeLink } from "@/app/growth/actions";
+import { makeLink } from "@/components/growth/actions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

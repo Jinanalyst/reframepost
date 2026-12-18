@@ -75,7 +75,7 @@ const Step = ({ n, title, hint, children }: { n: number; title: string; hint: st
   </li>
 );
 
-/** dna: set once Voice DNA was learned (from X or pasted posts). It is then edited on /dashboard/voice and this panel shows a summary. */
+/** dna: set once Voice DNA was learned (from X or pasted posts). It is then edited in Settings › Voice DNA and this panel shows a summary. */
 export default function VoicePanel({saved,recent,suggestion,dismiss,initialOpen=false,dna=null}:{saved:SavedVoice;recent:string[];suggestion:Suggestion|null;dismiss:()=>void;initialOpen?:boolean;dna?:{posts:number;source:string}|null}) {
   const [voice,setVoice]=useState(()=>readVoice(saved));
   const [samples,setSamples]=useState(voice.samples);
@@ -120,7 +120,7 @@ export default function VoicePanel({saved,recent,suggestion,dismiss,initialOpen=
           <span className="text-[13px] font-semibold">{summary(voice.profile)}</span>
         </p>
       </div>
-      {dna ? <a href="/dashboard/voice" className="btn">Edit Voice DNA</a> : <div className="flex flex-wrap gap-2">
+      {dna ? <a href="/app/settings?tab=voice" className="btn">Edit Voice DNA</a> : <div className="flex flex-wrap gap-2">
         <a href="/onboarding?step=1" className="btn btn-blue">Learn from my X posts</a>
         <button type="button" className="btn" aria-expanded={open} aria-controls="voice-editor" onClick={()=>setOpen(o=>!o)}>
           {open ? "Close" : hasSamples ? "Edit voice" : "Set it up by hand"}

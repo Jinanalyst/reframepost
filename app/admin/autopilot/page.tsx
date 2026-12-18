@@ -18,7 +18,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
     <main className="mx-auto max-w-6xl px-6 pb-16 pt-6">
       <header className="flex items-center justify-between">
         <Logo />
-        <nav className="flex gap-4 text-sm text-muted"><Link href="/admin" className="hover:underline">Admin</Link><Link href="/dashboard" className="hover:underline">← Dashboard</Link></nav>
+        <nav className="flex gap-4 text-sm text-muted"><Link href="/admin" className="hover:underline">Admin</Link><Link href="/app" className="hover:underline">← App</Link></nav>
       </header>
       <Autopilot data={data} justConnected={sp.connected === "x"} />
     </main>

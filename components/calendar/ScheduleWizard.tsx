@@ -70,7 +70,7 @@ export default function ScheduleWizard({ tz, today, linkedin, initialDraftId, in
               <p className="mt-1 text-sm text-muted">Your drafts that aren&apos;t on the calendar yet. You approve the exact text in step 5.</p>
               {!drafts && !err && <p className="mt-4 text-sm text-muted">Loading drafts…</p>}
               {drafts && !drafts.length && (
-                <p className="mt-4 rounded-2xl bg-black/5 p-4 text-sm">No drafts to schedule. <a className="font-semibold text-brand" href="/dashboard">Create a post</a> first, or reschedule an entry already on the calendar.</p>
+                <p className="mt-4 rounded-2xl bg-black/5 p-4 text-sm">No drafts to schedule. <a className="font-semibold text-brand" href="/app/create">Create a post</a> first, or reschedule an entry already on the calendar.</p>
               )}
               <div className="mt-4 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {drafts?.map((d) => (

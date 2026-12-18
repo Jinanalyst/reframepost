@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (!u) return NextResponse.redirect(`${site}/signup`);
   if (!hasAccess(u)) return NextResponse.redirect(`${site}/paywall`);
   if (!process.env.X_CLIENT_ID)
-    return NextResponse.redirect(req.nextUrl.searchParams.get("next") === "onboarding" ? `${site}/onboarding?xerror=1` : `${site}/dashboard?error=x_config`);
+    return NextResponse.redirect(req.nextUrl.searchParams.get("next") === "onboarding" ? `${site}/onboarding?xerror=1` : `${site}/app/settings?tab=accounts&error=x_config`);
   const state = randomBytes(16).toString("hex");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");

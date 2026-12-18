@@ -1,4 +1,4 @@
-// Live Analytics & conversions: reads growth_links / growth_events (the same rows /growth reports on).
+// Live Analytics & conversions: reads growth_links / growth_events (the same rows Today and Results report on).
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { drafts, facts, links, profileOf } from "@/lib/growth-db";
@@ -22,7 +22,7 @@ export async function report(userId: string, tz: string, days: number): Promise<
   });
 }
 
-/** Manual entry from LinkedIn's post analytics: adds `amount` impressions to the link (like Conversions on /growth). */
+/** Manual entry from LinkedIn's post analytics: adds `amount` impressions to the link (like Record events on Results). */
 export async function addImpressions(userId: string, linkId: string, amount: number) {
   const [link] = await db.select({ id: links.id }).from(links).where(and(eq(links.userId, userId), eq(links.id, linkId))).limit(1);
   if (!link) throw new AnalyticsError("Unknown link.", 404);

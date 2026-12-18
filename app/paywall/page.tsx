@@ -14,7 +14,7 @@ const perks = ["Unlimited scheduled LinkedIn posts", "Unlimited AI rewrites, Hoo
 export default async function Paywall({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
   const u = await currentUser();
-  if (hasAccess(u)) redirect("/growth");
+  if (hasAccess(u)) redirect("/app");
   const ready = !!process.env.POLAR_CHECKOUT_URL;
 
   return (

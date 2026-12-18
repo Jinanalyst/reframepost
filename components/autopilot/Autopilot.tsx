@@ -287,7 +287,7 @@ function PostCard({ p, tz, active, editing, busy, run, refused, onFocus, onEdit,
         )}
         {p.status === "posted" && (<>
           {p.xUrl && <a className="btn !py-1.5" href={p.xUrl} target="_blank" rel="noreferrer">Open on X</a>}
-          <a className="btn !py-1.5" href={`/dashboard?autopilot=${p.id}`}>Send to LinkedIn</a>
+          <a className="btn !py-1.5" href={`/app/create?autopilot=${p.id}`}>Send to LinkedIn</a>
           {p.metrics && <span className="self-center text-xs text-muted">{p.metrics.likes} likes · {p.metrics.replies} replies · {p.metrics.reposts} reposts · {p.metrics.views} views</span>}
         </>)}
       </div>
@@ -551,7 +551,7 @@ function Results({ data, busy, run }: { data: PageData; busy: string; run: Run }
                   <p className="mt-1 whitespace-pre-line text-sm">{p.text}</p>
                   <div className="mt-2 flex gap-2">
                     {p.xUrl && <a className="btn !py-1 !text-xs" href={p.xUrl} target="_blank" rel="noreferrer">Open on X</a>}
-                    <a className="btn !py-1 !text-xs" href={`/dashboard?autopilot=${p.id}`}>Send to LinkedIn</a>
+                    <a className="btn !py-1 !text-xs" href={`/app/create?autopilot=${p.id}`}>Send to LinkedIn</a>
                   </div>
                 </li>
               );

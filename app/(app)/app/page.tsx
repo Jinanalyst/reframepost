@@ -9,8 +9,8 @@ import { buildReport } from "@/lib/analytics/core";
 import { learnFromPerformance } from "@/lib/analytics/learning";
 import { utcToLocal } from "@/lib/publish";
 import { dailyMissions, fmtStat, growthReport, planDay } from "@/lib/growth-report";
-import Strategy, { weekly } from "@/app/growth/Strategy";
-import { complete } from "@/app/growth/actions";
+import Strategy, { weekly } from "@/components/growth/Strategy";
+import { complete } from "@/components/growth/actions";
 
 export const metadata = { title: "Today — Reframe" };
 export const maxDuration = 90;
