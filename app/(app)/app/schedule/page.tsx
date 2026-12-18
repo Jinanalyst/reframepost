@@ -5,7 +5,7 @@ import { listForUser, postText, utcToLocal } from "@/lib/publish";
 import { DEFAULT_SLOTS, fmtDay, fmtTime, slotSummary } from "@/lib/slots";
 import { imageCounts } from "@/lib/images";
 import { readVoice } from "@/lib/voice";
-import { profileOf, tracking, savedDestinations } from "@/lib/growth-db";
+import { profileOf } from "@/lib/growth-db";
 import Studio from "@/components/studio/Studio";
 import Calendar from "@/components/calendar/Calendar";
 import SlotEditor from "@/components/schedule/SlotEditor";
@@ -44,10 +44,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
 async function DraftsTab({ userId, tz, voiceSamples }: { userId: string; tz: string; voiceSamples: Parameters<typeof readVoice>[0] }) {
   const business = (await profileOf(userId))?.profile;
-  return <Studio destinations={await savedDestinations(userId)} scoreContext={{
+  return <Studio scoreContext={{
     audience: business?.["Target Audience"], painPoints: business?.["Customer Pain Points"],
-    cta: business?.["Call to Action"], trackingBase: tracking(""),
-  }} website={business?.["Website URL"] ?? null} tz={tz} voice={readVoice(voiceSamples).samples.some((s) => s.trim())} />;
+    cta: business?.["Call to Action"],
+  }} tz={tz} voice={readVoice(voiceSamples).samples.some((s) => s.trim())} />;
 }
 
 async function CalendarTab({ userId, tz, slots, day }: { userId: string; tz: string; slots: { days: number[]; time: string }; day?: string }) {

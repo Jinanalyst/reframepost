@@ -2,7 +2,6 @@
 import { useId, useRef, useState } from "react";
 import {objectiveInfo, type Objective} from "@/lib/growth";
 import ObjectivePicker from "./ObjectivePicker";
-import {makeLink} from "@/components/growth/actions";
 import HookLab from "./HookLab";
 import DraftLab from "./DraftLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
@@ -57,8 +56,8 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   savedVoice: SavedVoice; accountId:string;
   /** Voice DNA summary when learned (lib/voice-dna). */
   voiceDna?: { posts: number; source: string } | null;
-  /** From the Business Profile: the objective its main goal maps to, and the website for tracking links. */
-  business?: { fromGoal: Objective | null; website: string; destinations: string[] } | null;
+  /** From the Business Profile: the objective its main goal maps to. */
+  business?: { fromGoal: Objective | null } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
@@ -420,19 +419,6 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
                 <button type="button" disabled={!!busy} onClick={() => gen(variation + 1)}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
-              <details key={used ?? "none"} open={!!used && objectiveInfo[used].link} className="my-4 text-sm"><summary className="cursor-pointer font-semibold text-brand">Add tracking link{used && objectiveInfo[used].link ? " · recommended for this goal" : ""}</summary>
-              <form className="mt-3 grid gap-2" action={async form=>{
-                const result=await makeLink(text,String(form.get("url")),String(form.get("campaign")));
-                if(!result.url)return setMsg({t:result.error||"Could not create link"});
-                const next=text+"\n\n"+result.url;
-                setText(next);setOut({...out,[tab]:next});setExpanded(true);
-              }}>
-              <datalist id={uid+"-sites"}>{business?.destinations.map(url => <option key={url} value={url} />)}</datalist>
-              <input list={uid+"-sites"} aria-label="Destination URL" className="field" type="url" name="url" placeholder="Destination URL" defaultValue={business?.website || undefined} required/>
-              <a href="/app/settings?tab=tracking" className="text-brand">Manage links or add another site →</a>
-              <input className="field" name="campaign" defaultValue={used ? "linkedin-"+used.toLowerCase().replace(/\s+/g,"-") : "linkedin"} aria-label="UTM campaign" maxLength={80} required/>
-              <button className="btn" disabled={!!busy}>Generate &amp; insert URL</button>
-              </form></details>
               <Review source={src.text} text={text}/>
               {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>

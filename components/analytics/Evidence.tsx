@@ -62,7 +62,7 @@ export default function Evidence({data,userId,stale}: {data: Pick<Report,"conten
     <summary className="cursor-pointer font-semibold text-brand">Compare two posts · From impressions to revenue</summary>
     <p className="mt-3 text-muted">Use a separate link for each post. Change one element and compare the same observation period. Add impressions in the content table below.</p>
     <p className="mt-2">This comparison shows associations. Clicks are a signal of interest. Neither recommendation logic nor buyer motivation can be inferred directly.</p>
-    {data.content.length<2 ? <a className="btn btn-dark mt-4" href="/app/create">Add tracking links to two posts in Create →</a> :
+    {data.content.length<2 ? <p className="mt-4 text-muted">Needs tracked data from at least two posts.</p> :
     <div className="mt-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {pick("A · Original",left,right,L)}{pick("B · Variation",right,left,R)}

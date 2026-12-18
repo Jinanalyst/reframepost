@@ -1,7 +1,7 @@
 /** Editorial rubrics for LinkedIn drafts, not predictions about reach or conversions. */
 export type ScoreCheck = { label: string; passed: boolean; points: number; suggestion: string };
 type Score = { value: number; checks: ScoreCheck[] };
-export type ScoreContext = { audience?: string; painPoints?: string; cta?: string; trackingBase: string };
+export type ScoreContext = { audience?: string; painPoints?: string; cta?: string };
 const words = (text: string) => text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const stop = new Set("a an and are for from have into is it of on or our the their them then this those to was what which will with you your can how when who use users people business".split(" "));
 const meaningful = (text: string) => words(text).filter((w) => w.length >= 3 && !stop.has(w));
@@ -19,7 +19,6 @@ const actions: RegExp = /^(?:sign up|try|book|download|read|join|start|see|visit
 export function scoreDraft(text: string, context: ScoreContext) {
   const source = text.trim();
   if (!source) return null;
-  const urls = [...source.matchAll(/https?:\/\/[^\s<>"'`]+/gi)].map((m) => m[0].replace(/[.,;!?\])]+$/, ""));
   const clean = source.replace(/https?:\/\/\S+/gi, "").replace(/\r\n?/g, "\n").trim();
   if (!meaningful(clean).length) return null;
   const lines = clean.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -33,13 +32,6 @@ export function scoreDraft(text: string, context: ScoreContext) {
   const usesConfiguredCta = !!configured && closing.toLowerCase().includes(configured.toLowerCase());
   const cta = (usesConfiguredCta && explicitNextSteps.length <= 1) ||
     (explicitNextSteps.length === 1 && explicitNextSteps[0] === closing);
-  const trackingLinks = new Set(urls.filter((url) => {
-    try {
-      const parsed = new URL(url);
-      const base = new URL(context.trackingBase);
-      return parsed.origin === base.origin && /^\/r\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i.test(parsed.pathname);
-    } catch { return false; }
-  }));
   const viral = total([
     check("Focused opening", words(opening).length >= 4 && opening.length <= 160, 30, "Open with one clear idea that fits in the first two lines."),
     check("Audience language", hasOverlap(opening, profile), 25, profile ? "Name the reader or a problem they recognize in the opening." : "Fill in the target audience and customer pain points in Business Profile."),
@@ -47,9 +39,8 @@ export function scoreDraft(text: string, context: ScoreContext) {
     check("Easy to scan", paragraphs.length >= 2 && paragraphs.every((p) => p.trim().length <= 380), 20, "Split the draft into shorter paragraphs, with one point per paragraph."),
   ]);
   const conversion = total([
-    check("Audience and problem fit", relevance, 30, profile ? "Use language from your audience or their stated problem so readers know the offer is for them." : "Set your audience and pain points in Business Profile first."),
-    check("One explicit next step", cta, 40, "End with one action, such as “Book a demo”, or use the call to action from your Business Profile."),
-    check("One Reframe tracking link", trackingLinks.size === 1, 30, "Add one Reframe tracking link for this post’s next step. Use Analytics to measure what happens after the click."),
+    check("Audience and problem fit", relevance, 40, profile ? "Use language from your audience or their stated problem so readers know the offer is for them." : "Set your audience and pain points in Business Profile first."),
+    check("One explicit next step", cta, 60, "End with one action, such as “Book a demo”, or use the call to action from your Business Profile."),
   ]);
   return { viral, conversion };
 }

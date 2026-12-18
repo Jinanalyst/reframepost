@@ -4,9 +4,8 @@ import { scoreDraft } from "../lib/studio/scores.ts";
 import { learnFromPerformance } from "../lib/analytics/learning.ts";
 import { buildReport, type ContentRow } from "../lib/analytics/core.ts";
 
-const trackingBase = "https://reframe.test/r/";
-const context = { trackingBase, audience: "Solo founders", painPoints: "Measuring LinkedIn signups", cta: "Book a walkthrough" };
-const url = trackingBase + "00000000-0000-0000-0000-000000000001";
+const context = { audience: "Solo founders", painPoints: "Measuring LinkedIn signups", cta: "Book a walkthrough" };
+const url = "https://reframe.test/r/00000000-0000-0000-0000-000000000001";
 
 test("the two draft scores reward different editorial signals and ignore link-only input", () => {
   assert.equal(scoreDraft("  ", context), null);
@@ -15,17 +14,16 @@ test("the two draft scores reward different editorial signals and ignore link-on
   const tip = scoreDraft(useful, context)!;
   const offer = scoreDraft(useful + "\n\nBook a walkthrough\n" + url, context)!;
   assert.equal(tip.viral.value, 100);
-  assert.equal(tip.conversion.value, 30);
+  assert.equal(tip.conversion.value, 40);
   assert.equal(offer.viral.value, tip.viral.value);
   assert.equal(offer.conversion.value, 100);
 });
 
-test("external and malformed links are not credited as Reframe tracking", () => {
-  for (const link of [url.replace("reframe.test", "other.test"), trackingBase + "fake"]) {
-    const s = scoreDraft("Solo founders can track signups.\n\nBook a walkthrough\n" + link, context)!;
-    assert.equal(s.conversion.checks.find((c) => c.label.includes("tracking"))?.passed, false);
-  }
-  const noProfile = scoreDraft("A helpful opening for a reader.", { trackingBase })!;
+test("drafts are not scored on tracking links", () => {
+  const s = scoreDraft("Solo founders can track signups.\n\nBook a walkthrough", context)!;
+  assert.equal(s.conversion.checks.some((c) => c.label.toLowerCase().includes("tracking")), false);
+  assert.equal(s.conversion.value, 100);
+  const noProfile = scoreDraft("A helpful opening for a reader.", {})!;
   assert.equal(noProfile.viral.checks.find((c) => c.label === "Audience language")?.passed, false);
 });
 

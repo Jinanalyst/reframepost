@@ -12,7 +12,7 @@ const prompts: Record<keyof Profile, [string, string, string?]> = {
   ],
   "Website URL": [
     "Where can people find you?",
-    "We’ll use this website for your tracking links.",
+    "Where readers can learn more about you.",
     "https://example.com",
   ],
   Industry: [

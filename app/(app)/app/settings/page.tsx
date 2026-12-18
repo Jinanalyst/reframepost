@@ -5,18 +5,14 @@ import { db, schema } from "@/lib/db";
 import { profileOf } from "@/lib/growth-db";
 import { linkedinStatus } from "@/lib/linkedin";
 import { linkedinError } from "@/lib/linkedin-errors";
-import { growthReport } from "@/lib/growth-report";
 import { getHistory, getProfile, pendingEdits } from "@/lib/voice-dna/server";
 import ProfileSteps from "@/components/growth/ProfileSteps";
-import LinkEditor from "@/components/growth/LinkEditor";
-import { unpackDestination } from "@/lib/growth";
-import Links from "@/components/growth/Links";
 import VoiceSettings from "@/components/voice/VoiceSettings";
 import Toast from "@/components/Toast";
 
 export const metadata = { title: "Settings — Reframe" };
 
-const TABS = [["accounts", "Accounts"], ["profile", "Business Profile"], ["voice", "Voice DNA"], ["tracking", "Website tracking"], ["billing", "Billing & usage"]] as const;
+const TABS = [["accounts", "Accounts"], ["profile", "Business Profile"], ["voice", "Voice DNA"], ["billing", "Billing & usage"]] as const;
 type Tab = (typeof TABS)[number][0];
 type Params = { q?: string; tab?: string; connected?: string; error?: string; reason?: string };
 
@@ -41,7 +37,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {locked ? (
           <div className="card p-8">
             <h2 className="text-xl">Lifetime access</h2>
-            <p className="mt-2 text-muted">Connecting accounts, Voice DNA, website tracking and billing come with lifetime access. Your Business Profile works on the free plan.</p>
+            <p className="mt-2 text-muted">Connecting accounts, Voice DNA and billing come with lifetime access. Your Business Profile works on the free plan.</p>
             <Link className="btn btn-blue mt-4" href="/paywall">See lifetime access →</Link>
           </div>
         ) : (
@@ -49,7 +45,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             {tab === "accounts" && <Accounts user={u} sp={sp} />}
             {tab === "profile" && <Profile userId={u.id} />}
             {tab === "voice" && <Voice user={u} />}
-            {tab === "tracking" && <Tracking query={sp.q || ""} userId={u.id} />}
             {tab === "billing" && <Billing user={u} />}
           </>
         )}
@@ -118,27 +113,6 @@ async function Voice({ user: u }: { user: User }) {
         xUsername={x?.username ?? null}
       />
     </>
-  );
-}
-
-async function Tracking({ userId, query }: { userId: string; query: string }) {
-  const [profile, report] = await Promise.all([profileOf(userId).then((r) => r?.profile), growthReport(userId, 90)]);
-  return (
-    <div className="grid gap-4">
-      {profile ? <>
-        <p className="text-muted">Track multiple websites and campaigns. Each link has its own clicks and conversions for the last 90 days.</p>
-        <LinkEditor url={profile["Website URL"]} suggestions={[...new Set(report.data.urls.map(l => unpackDestination(l.destination).url))]} />
-      </> : <p>Set up your <Link className="font-semibold text-brand" href="/app/settings?tab=profile">Business Profile</Link> to create tracking links.</p>}
-      {(report.data.urls.length > 1 || query) && (
-        <form className="flex flex-wrap items-center gap-2" action="/app/settings">
-          <input type="hidden" name="tab" value="tracking" />
-          <input name="q" type="search" className="field min-w-0 flex-1" defaultValue={query} aria-label="Search tracking links" placeholder="Search by name, website or campaign" />
-          <button className="btn">Search</button>
-          {query && <Link className="text-brand" href="/app/settings?tab=tracking">Clear</Link>}
-        </form>
-      )}
-      <Links data={report.data} rows={report.rows} paid edit manage={!!profile} query={query} />
-    </div>
   );
 }
 

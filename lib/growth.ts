@@ -285,7 +285,7 @@ export const missions = [
     "Select an X post",
     "Draft a practical tip",
     "Review every claim",
-    "Attach a tracking link",
+    "End with one clear next step",
     "Publish an approved post",
     "Reply to reader questions",
     "Record impressions",

@@ -23,7 +23,7 @@ export default function PerformanceLearning({ lesson, days, nextStrategy = false
           {nextStrategy && <Link className="mt-3 inline-block text-sm font-semibold text-brand" href="/app?next=1">Use the signal in next week’s plan →</Link>}
         </>
       ) : (
-        <p className="mt-2 text-sm text-muted">Not enough comparable evidence yet. Use separate tracking links on two posts on the same channel and log at least 100 impressions each. This panel waits for comparable event data rather than guessing a winner.</p>
+        <p className="mt-2 text-sm text-muted">Not enough comparable evidence yet. This panel waits for comparable event data rather than guessing a winner.</p>
       )}
     </section>
   );

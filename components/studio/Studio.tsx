@@ -1,5 +1,4 @@
 "use client";
-import { makeLink } from "@/components/growth/actions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +14,6 @@ const QUEUE_LABEL: Partial<Record<StudioItem["status"], string>> = {
   awaiting_approval: "Draft · awaiting your approval", draft: "Draft", scheduled: "Scheduled", failed: "Failed", manual_due: "Manual action needed", publishing: "Publishing",
 };
 const firstLine = (t: string) => t.split("\n").find((l) => l.trim())?.trim() ?? "Untitled";
-const PLACEHOLDER = /\[tracking link\]/i;
 
 async function post(body: object) {
   const r = await fetch("/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -24,7 +22,7 @@ async function post(body: object) {
   return j;
 }
 
-export default function Studio({ tz, voice, website, destinations, scoreContext }: { destinations: string[]; website: string | null; tz: string; voice: boolean; scoreContext: ScoreContext }) {
+export default function Studio({ tz, voice, scoreContext }: { tz: string; voice: boolean; scoreContext: ScoreContext }) {
   const router = useRouter();
   const [data, setData] = useState<StudioData | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -37,7 +35,6 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [hook, setHook] = useState<{ score: number; verdict: string; tip: string; for: string } | null>(null);
-  const [linkForm, setLinkForm] = useState<{ destination: string; campaign: string } | null>(null);
   const selRef = useRef<string | null>(null);
   const baseRef = useRef(base);
   baseRef.current = base;
@@ -53,7 +50,7 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
     setText(it?.text ?? ""); setBase(it?.text ?? "");
     setLocal(it?.local && it.local > (d ? d.today : "") ? it.local : d?.nextSlotLocal ?? "");
     setMode(it?.mode ?? "auto");
-    setChecked(false); setHook(null); setLinkForm(null); setMsg(null);
+    setChecked(false); setHook(null); setMsg(null);
   }, []);
 
   const load = useCallback(async () => {
@@ -81,7 +78,6 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
 
   const g = useMemo(() => guard(text, item?.source ?? ""), [text, item?.source]);
   const locked = item?.status === "publishing";
-  const hasLink = /\/r\/[0-9a-f-]{36}\b/i.test(text);
 
   async function act(kind: "save" | "approve") {
     if (!item) return;
@@ -110,21 +106,6 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
     setBusy(null);
   }
 
-  async function addLink() {
-    if (!item || !linkForm) return;
-    setBusy("link"); setMsg(null);
-    try {
-      const result = await makeLink(firstLine(text), linkForm.destination.trim(), linkForm.campaign.trim());
-      if (!result.url) throw new Error(result.error);
-      if (selRef.current !== item.draftId) { setBusy(null); return; }
-      const url = result.url;
-      setChecked(false);
-      setText(t => PLACEHOLDER.test(t) ? t.replace(PLACEHOLDER, url) : t.trimEnd() + "\n\n" + url);
-      setLinkForm(null);
-      setMsg({ ok: true, text: "Tracking link added. Save the draft to attach it." });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
-    setBusy(null);
-  }
 
   const hookStale = hook && hook.for !== text.split(/\n\s*\n/)[0];
 
@@ -198,7 +179,7 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
                   <p className="mt-1 text-xs opacity-80">Pattern checks can miss errors. Verify names, claims and context before posting.</p>
                 </div>
 
-                <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                   <label className="block"><span className="font-semibold">Publish to</span>
                     <select className="field mt-1 !py-2 text-sm" value={mode} onChange={(e) => setMode(e.target.value as PublishMode)} disabled={locked || !!busy || (!dirty && ["scheduled", "failed", "manual_due"].includes(item.status))}>
                       <option value="auto">LinkedIn (your profile)</option>
@@ -208,27 +189,8 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
                   <label className="block"><span className="font-semibold">When</span> <span className="text-xs text-muted">({tz})</span>
                     <input type="datetime-local" className="field mt-1 !py-2 text-sm" value={local} onChange={(e) => setLocal(e.target.value)} disabled={locked} />
                   </label>
-                  <div><span className="font-semibold">Tracking link</span>
-                    <div className="mt-1 flex min-h-[42px] items-center">
-                      {hasLink ? <span className="text-green-800">✓ added</span>
-                        : !website ? <Link className="font-semibold text-brand" href="/app/settings?tab=profile">Set up Business Profile</Link>
-                        : <button className="font-semibold text-brand hover:underline" onClick={() => setLinkForm({ destination: website, campaign: "" })} disabled={locked}>+ Add tracking link</button>}
-                    </div>
-                  </div>
                 </div>
                 {mode === "auto" && !data.linkedin.connected && <p className="mt-2 text-sm text-amber-800">LinkedIn isn&apos;t connected. <a className="font-semibold text-brand" href="/api/linkedin/connect">Connect LinkedIn</a> or choose manual.</p>}
-
-                {linkForm && (
-                  <form className="mt-3 grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_180px_auto]" onSubmit={(e) => { e.preventDefault(); addLink(); }}>
-                    <datalist id="studio-sites">{destinations.map(url => <option key={url} value={url} />)}</datalist>
-                    <input list="studio-sites" className="field !py-2 text-sm" placeholder="https://yourproduct.com/pricing" type="url" required value={linkForm.destination} autoFocus aria-label="Where the link goes"
-                      onChange={(e) => setLinkForm({ ...linkForm, destination: e.target.value })} />
-                    <input className="field !py-2 text-sm" placeholder="Campaign" required maxLength={80} value={linkForm.campaign} aria-label="Campaign"
-                      onChange={(e) => setLinkForm({ ...linkForm, campaign: e.target.value })} />
-                    <div className="flex gap-2"><button className="btn btn-dark !py-2" disabled={!!busy || !linkForm.campaign.trim() || !linkForm.destination.trim()}>Add</button><button type="button" className="btn !py-2" onClick={() => setLinkForm(null)}>Cancel</button></div>
-                    <p className="text-xs text-muted sm:col-span-3">Use your profile site or a saved destination.{" "}<Link href="/app/settings?tab=tracking" className="text-brand">Manage links or add another site</Link>.</p>
-                  </form>
-                )}
 
                 <label className="mt-5 flex cursor-pointer items-center gap-3 text-[15px]">
                   <input type="checkbox" className="h-5 w-5 accent-[#0a66c2]" checked={checked} onChange={(e) => setChecked(e.target.checked)} disabled={locked} />

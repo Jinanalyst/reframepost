@@ -31,7 +31,7 @@ export default function ObjectivePicker({ value, onChange, fromGoal }: {
         ))}
       </div>
       <p className="mt-3 rounded-xl bg-[#F4F4F0] px-3.5 py-2.5 text-[13px] leading-relaxed text-[#3F444C]" aria-live="polite">
-        {info ? <><b>{active}:</b> {info.meaning} {info.ending}{info.link ? " A tracking link box opens under the draft." : ""}</> : "No goal set. Posts stay close to the tweet with no call to action."}
+        {info ? <><b>{active}:</b> {info.meaning} {info.ending}</> : "No goal set. Posts stay close to the tweet with no call to action."}
       </p>
     </section>
   );

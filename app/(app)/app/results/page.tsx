@@ -3,16 +3,14 @@ import { hasAccess, requireUser } from "@/lib/session";
 import { RANGES, type RangeDays } from "@/lib/analytics/core";
 import { fmtStat, growthReport } from "@/lib/growth-report";
 import Analytics from "@/components/analytics/Analytics";
-import Links from "@/components/growth/Links";
 
 export const metadata = { title: "Results — Reframe" };
 
-export default async function Results({ searchParams }: { searchParams: Promise<{ days?: string; record?: string }> }) {
+export default async function Results({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const u = await requireUser();
   const paid = hasAccess(u);
   const sp = await searchParams;
   const days: RangeDays = (RANGES as readonly number[]).includes(Number(sp.days)) ? (Number(sp.days) as RangeDays) : 30;
-  const record = sp.record === "1" && paid;
   const report = await growthReport(u.id, days);
   const { ranked, byFormat, enough } = report;
 
@@ -23,8 +21,6 @@ export default async function Results({ searchParams }: { searchParams: Promise<
     "Best topics": enough ? ranked[0].title : null,
     "Best formats": enough && byFormat.length > 1 && byFormat[0][1] > byFormat[1][1] ? byFormat.map(([name, n]) => `${name} · ${n} clicks`).join(" / ") : null,
   }).filter((e): e is [string, string] => !!e[1]);
-
-  const recordHref = (on: boolean) => `/app/results?days=${days}${on ? "&record=1" : ""}#tracking-links`;
 
   return (
     <div className="grid min-w-0 grid-cols-1 content-start gap-10 pb-12 [overflow-wrap:anywhere]">
@@ -48,7 +44,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
               </div>
             ))}
           </div>
-          <p className="text-sm text-muted">Rolling {days} days · — means unavailable. Conversion analytics, tracked links and recorded events come with lifetime access. <Link className="text-brand" href="/paywall">See plans →</Link></p>
+          <p className="text-sm text-muted">Rolling {days} days · — means unavailable. Conversion analytics come with lifetime access. <Link className="text-brand" href="/paywall">See plans →</Link></p>
         </section>
       )}
 
@@ -62,15 +58,6 @@ export default async function Results({ searchParams }: { searchParams: Promise<
           </div>
         </section>
       )}
-
-      <section id="tracking-links" aria-label="Tracking links" className="grid scroll-mt-6 gap-4">
-        {paid && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Link className={record ? "btn btn-dark" : "btn"} href={recordHref(!record)}>{record ? "Done recording" : "Record events"}</Link>
-          </div>
-        )}
-        <Links data={report.data} rows={report.rows} paid={paid} edit={record} />
-      </section>
     </div>
   );
 }

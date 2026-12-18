@@ -132,9 +132,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
       <p className="mt-1 text-[15px] text-muted">See which posts and campaigns led to signups, inquiries and purchases.</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        {data && <Link className="rounded-full border border-line bg-white px-4 py-3 text-sm font-medium text-brand" href={data.profile ? "/app/settings?tab=tracking" : "/app/settings?tab=profile"}>
-          {data.profile ? "Manage tracking links" : "+ Set up Business Profile"}
-        </Link>}
+        {data && !data.profile && <Link className="rounded-full border border-line bg-white px-4 py-3 text-sm font-medium text-brand" href="/app/settings?tab=profile">+ Set up Business Profile</Link>}
         <div role="tablist" aria-label="Date range" className="inline-flex flex-wrap items-center rounded-full border border-line bg-white p-1">
           {RANGES.map((r) => (
             <button key={r} role="tab" aria-selected={range === r} onClick={() => setRange(r)}
@@ -152,8 +150,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
           {empty && (
             <div className="mt-5 rounded-2xl border border-brand/20 bg-[#EEF5FC] px-5 py-4 text-sm text-ink">
               <b>No events yet in this range.</b>{" "}
-              {data.profile ? "Numbers appear here within seconds of the first visit, click or signup." : "Connect your website and add a tracking link to a post to start counting."}{" "}
-              <Link className="font-semibold text-brand" href={data.profile ? "/app/create" : "/app/settings?tab=profile"}>{data.profile ? "Add a tracking link to a post in Create" : "Set up Business Profile"} →</Link>
+              Numbers appear here within seconds of the first visit, click or signup.
             </div>
           )}
 
@@ -241,7 +238,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
                 <table className="w-full min-w-[440px] text-sm">
                   <thead><tr className="border-b border-line text-right [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold"><th className="!text-left">Campaign</th><th>Visitors</th><th>Signups</th><th>Purchases</th><th>Revenue</th></tr></thead>
                   <tbody>
-                    {data.campaigns.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No campaigns yet. Give a tracking link a campaign name when you add it in Create.</td></tr>}
+                    {data.campaigns.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No campaigns yet.</td></tr>}
                     {data.campaigns.map((c) => (
                       <tr key={c.campaign} className="border-b border-line text-right tabular-nums last:border-0 [&>td]:px-4 [&>td]:py-3"><td className="!text-left">{c.campaign}</td><td>{fmtInt(c.visitors)}</td><td>{fmtInt(c.signups)}</td><td>{fmtInt(c.purchases)}</td><td>{fmtMoney(c.revenue)}</td></tr>
                     ))}
@@ -255,7 +252,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
                 <table className="w-full min-w-[560px] text-sm">
                   <thead><tr className="border-b border-line text-right [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold"><th className="!text-left">Post</th><th>Impressions</th><th>Clicks</th><th>Visitors</th><th>Signups</th></tr></thead>
                   <tbody>
-                    {data.content.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No tracked posts yet. <Link href="/app/create" className="font-semibold text-brand">Add a tracking link</Link> to a post.</td></tr>}
+                    {data.content.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No tracked posts yet.</td></tr>}
                     {data.content.map((c) => (
                       <tr key={c.id} className="border-b border-line text-right tabular-nums last:border-0 [&>td]:px-4 [&>td]:py-3">
                         <td className="max-w-[260px] !text-left"><div className="truncate font-medium" title={c.title}>{c.title}</div><div className="text-xs text-muted">{c.campaign ?? "No campaign"} · {c.id.slice(0, 8)}</div></td>
@@ -272,7 +269,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
 
           <section className="mt-7 rounded-2xl border border-line bg-white p-5">
             <div className="flex items-center justify-between"><h2 className="font-sans text-base font-semibold">Live events</h2><span className="text-xs text-muted">Refreshes every 10 seconds</span></div>
-            {data.live.length === 0 ? <p className="mt-3 text-sm text-muted">Nothing yet. Open your site with a tracking link to see the first visit arrive here.</p> : (
+            {data.live.length === 0 ? <p className="mt-3 text-sm text-muted">Nothing yet.</p> : (
               <ul className="mt-3 divide-y divide-line text-sm">
                 {data.live.map((e, i) => (
                   <li key={`${e.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -287,7 +284,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
 
           <div className="mt-5 grid gap-5 rounded-2xl border border-line bg-white p-5 text-sm md:grid-cols-3">
             <div><div className="font-semibold text-green-800">✓ Verified only</div><p className="mt-1 text-ink/80">Revenue includes only server purchases with a value. Manual purchases count toward customers and purchases.</p></div>
-            <div><div className="font-semibold">Website events</div><p className="mt-1 text-ink/80">Send visits, signups and purchase values in cents. <Link className="text-brand" href="/app/settings?tab=tracking">Set up server events</Link></p></div>
+            <div><div className="font-semibold">Website events</div><p className="mt-1 text-ink/80">Visits, signups and purchase values sent from your website.</p></div>
             <div><div className="font-semibold">&quot;—&quot; vs &quot;0&quot;</div><p className="mt-1 text-ink/80">— means no value was recorded or a rate is unavailable. 0 means a zero count or value.</p></div>
           </div>
         </>
