@@ -3,7 +3,7 @@ import { z } from "zod";
 import { currentUser, hasAccess } from "@/lib/session";
 import { MODES } from "@/lib/calendar/core";
 import { CalendarError } from "@/lib/calendar/server";
-import { approve, saveText, studioData } from "@/lib/studio/server";
+import { approve, removeDraft, saveText, studioData } from "@/lib/studio/server";
 import { aiConfigured } from "@/lib/ai/provider";
 import { checkHook, HOOK_MAX_INPUT } from "@/lib/hook";
 import { consume } from "@/lib/usage";
@@ -37,6 +37,7 @@ const Post = z.discriminatedUnion("action", [
     checked: z.literal(true), // "I checked names, claims and context": nothing is approved without it
   }),
   z.object({ action: z.literal("hook"), text: Text }),
+  z.object({ action: z.literal("delete"), draftId: z.string().max(36) }),
 ]);
 const HOOK_PER_DAY = 40;
 
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
   const a = b.data, tz = u.timezone || "UTC";
   return run(async () => {
     if (a.action === "save") return { ok: true, ...(await saveText(u.id, a.draftId, a.text)) };
+    if (a.action === "delete") return { ok: true, ...(await removeDraft(u.id, a.draftId)) };
     if (a.action === "approve") return { ok: true, ...(await approve(u.id, tz, a.draftId, a.text, a.local, a.mode)) };
     // Hook score for the opening (what shows above "…see more").
     const opening = a.text.trim().split(/\n\s*\n/)[0].slice(0, HOOK_MAX_INPUT);

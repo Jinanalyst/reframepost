@@ -9,7 +9,7 @@ import { linkedinStatus } from "@/lib/linkedin";
 import { tracking, attachLinks, links as tl } from "@/lib/growth-db";
 import { utm } from "@/lib/analytics/core";
 
-const { scheduledPosts: sp, drafts, tweets } = schema;
+const { scheduledPosts: sp, drafts, tweets, publishEvents, postImages } = schema;
 
 export type StudioItem = {
   draftId: string; postId: string | null; status: DisplayStatus; text: string; source: string; format: string | null;
@@ -96,6 +96,32 @@ export async function saveText(userId: string, draftId: string, text: string) {
     if (!changed) return { changed };
     await tx.update(drafts).set({ ...splitPlain(t), finalText: t, approvedAt: null, status: "draft" }).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId)));
     return { changed };
+  });
+}
+
+/**
+ * Deletes a draft for good: its queue row, publishing log and image files go with it. Tracking links stay but
+ * are unlinked. A post that is publishing or already published can't be deleted. The X post it came from
+ * shows up again in Create and Today unless another draft still uses it.
+ */
+export async function removeDraft(userId: string, draftId: string) {
+  return db.transaction(async (tx) => {
+    const [d] = await tx.select().from(drafts).where(and(eq(drafts.userId, userId), eq(drafts.id, draftId))).limit(1).for("update");
+    if (!d) throw new CalendarError("Draft not found.", 404);
+    const [row] = await tx.select().from(sp).where(and(eq(sp.userId, userId), eq(sp.draftId, draftId))).limit(1).for("update");
+    if (row && ["processing", "posted"].includes(row.status)) throw new CalendarError("This post is publishing or already published.", 409);
+    if (row) {
+      await tx.delete(publishEvents).where(and(eq(publishEvents.scheduledPostId, row.id), eq(publishEvents.userId, userId)));
+      await tx.delete(sp).where(and(eq(sp.id, row.id), eq(sp.userId, userId)));
+    }
+    await tx.delete(postImages).where(and(eq(postImages.draftId, draftId), eq(postImages.userId, userId)));
+    await tx.update(tl).set({ draftId: null }).where(and(eq(tl.userId, userId), eq(tl.draftId, draftId)));
+    await tx.delete(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId)));
+    if (d.tweetId) {
+      const [other] = await tx.select({ id: drafts.id }).from(drafts).where(and(eq(drafts.userId, userId), eq(drafts.tweetId, d.tweetId))).limit(1);
+      if (!other) await tx.update(tweets).set({ used: false }).where(and(eq(tweets.userId, userId), eq(tweets.id, d.tweetId)));
+    }
+    return { deleted: true };
   });
 }
 

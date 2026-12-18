@@ -99,6 +99,26 @@ export default function Studio({ tz, voice, scoreContext }: { tz: string; voice:
     setBusy(null);
   }
 
+  async function remove(it: StudioItem) {
+    if (it.status === "publishing") return;
+    const warn = it.draftId === sel && dirty ? " Your unsaved edits will be lost too." : "";
+    if (!confirm(`Delete this draft? This can't be undone.${it.status === "scheduled" ? " It won't be published." : ""}${warn}`)) return;
+    setBusy("delete"); setMsg(null);
+    try {
+      await post({ action: "delete", draftId: it.draftId });
+      if (it.draftId === sel) {
+        const rest = data?.items.filter((i) => i.draftId !== it.draftId) ?? [];
+        dirtyRef.current = false;
+        pick(rest[0] ?? null, data);
+      }
+      setData((d) => d && { ...d, items: d.items.filter((i) => i.draftId !== it.draftId) });
+      setMsg({ ok: true, text: "Draft deleted." });
+      router.refresh();
+      await load();
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    setBusy(null);
+  }
+
   async function scoreHook() {
     setBusy("hook");
     try { const j = await post({ action: "hook", text }); setHook({ ...j, for: text.split(/\n\s*\n/)[0] }); }
@@ -126,15 +146,21 @@ export default function Studio({ tz, voice, scoreContext }: { tz: string; voice:
               )}
               <ul className="mt-3 space-y-3">
                 {data.items.map((it) => (
-                  <li key={it.draftId}>
+                  <li key={it.draftId} className="relative">
                     <button disabled={!!busy} onClick={() => { if (dirty && !confirm("Discard your unsaved edits?")) return; pick(it, data); }} aria-current={sel === it.draftId}
-                      className="w-full rounded-2xl border border-line bg-white px-5 py-4 text-left hover:border-ink/30 aria-[current=true]:border-2 aria-[current=true]:border-brand aria-[current=true]:px-[19px] aria-[current=true]:py-[15px]">
+                      className="w-full rounded-2xl border border-line bg-white py-4 pl-5 pr-14 text-left hover:border-ink/30 aria-[current=true]:border-2 aria-[current=true]:border-brand aria-[current=true]:py-[15px] aria-[current=true]:pl-[19px] aria-[current=true]:pr-[55px]">
                       <span className={`text-[13px] font-medium ${it.status === "awaiting_approval" ? "text-brand" : it.status === "failed" ? "text-red-700" : "text-muted"}`}>{QUEUE_LABEL[it.status] ?? STATUS_LABEL[it.status]}</span>
                       <span className="mt-0.5 block truncate font-semibold">{firstLine(it.text)}</span>
                       <span className="mt-0.5 block text-[13px] text-muted">
                         {it.mode === "manual" ? "Manual" : "LinkedIn"}{it.format ? ` · ${FORMAT[it.format] ?? it.format}` : ""} · {it.when ?? "no slot yet"}{it.links.length ? " · tracked" : ""}
                       </span>
                     </button>
+                    {it.status !== "publishing" && (
+                      <button type="button" onClick={() => remove(it)} disabled={!!busy} aria-label={`Delete draft: ${firstLine(it.text)}`} title="Delete draft"
+                        className="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-red-50 hover:text-red-700 disabled:opacity-40">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -162,7 +188,7 @@ export default function Studio({ tz, voice, scoreContext }: { tz: string; voice:
 
                 {item.error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{item.error}</p>}
 
-                <label htmlFor="studio-text" className="mt-5 block text-sm font-semibold">Post text · edit before approving</label>
+                <label htmlFor="studio-text" className="mt-5 block text-sm font-semibold">Post text <span className="font-normal text-muted">· click to edit, then save</span></label>
                 <textarea id="studio-text" value={text} disabled={locked || !!busy} onChange={(e) => { setText(e.target.value); setChecked(false); if (e.target.value.trim() === base.trim()) setMode(item.mode); }} rows={9} maxLength={3000}
                   className="field mt-2 min-h-[200px] resize-y text-[15px] leading-relaxed" />
                 <div className="mt-1 text-right text-xs text-muted tabular-nums">{text.length.toLocaleString()} / 3,000{dirty ? " · unsaved" : ""}</div>
@@ -200,8 +226,11 @@ export default function Studio({ tz, voice, scoreContext }: { tz: string; voice:
                 {msg && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.text}</p>}
                 {item.status === "scheduled" && !dirty && <p className="mt-3 text-sm text-muted">Approved and scheduled for {item.when}. Editing sends it back for approval.</p>}
 
-                <div className="mt-5 flex flex-wrap justify-end gap-3">
-                  <button className="btn btn-lg" onClick={() => act("save")} disabled={!!busy || locked || !dirty}>{busy === "save" ? "Saving…" : "Save draft"}</button>
+                <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+                  <button type="button" className="mr-auto min-h-[44px] cursor-pointer px-2 text-sm font-semibold text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40" onClick={() => remove(item)} disabled={!!busy || locked}>
+                    {busy === "delete" ? "Deleting…" : "Delete draft"}
+                  </button>
+                  <button className="btn btn-lg" onClick={() => act("save")} disabled={!!busy || locked || !dirty}>{busy === "save" ? "Saving…" : "Save changes"}</button>
                   <button className="btn btn-blue btn-lg" onClick={() => act("approve")} disabled={!!busy || locked || !checked || !local || !text.trim()}>
                     {busy === "approve" ? "Approving…" : item.status === "scheduled" && !dirty ? "Update time" : "Approve & schedule"}
                   </button>
