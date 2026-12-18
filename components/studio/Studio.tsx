@@ -60,7 +60,7 @@ export default function Studio({ tz, voice, website, scoreContext }: { website: 
     try {
       const r = await fetch("/api/studio", { cache: "no-store" });
       const j = await r.json();
-      if (!r.ok) { setLoadErr(j.error ?? "Couldn't load Content Studio."); return; }
+      if (!r.ok) { setLoadErr(j.error ?? "Couldn't load your drafts."); return; }
       setLoadErr("");
       const d = j as StudioData;
       setData(d);
@@ -90,7 +90,7 @@ export default function Studio({ tz, voice, website, scoreContext }: { website: 
       if (kind === "save") {
         const j = await post({ action: "save", draftId: item.draftId, text });
         setBase(text);
-        setMsg({ ok: true, text: j.changed ? (item.status === "scheduled" ? "Saved. It needs your approval again before it posts." : "Saved to Content Studio.") : "No changes to save." });
+        setMsg({ ok: true, text: j.changed ? (item.status === "scheduled" ? "Saved. It needs your approval again before it posts." : "Draft saved.") : "No changes to save." });
       } else {
         await post({ action: "approve", draftId: item.draftId, text, local, mode, checked });
         setBase(text);
@@ -238,7 +238,7 @@ export default function Studio({ tz, voice, website, scoreContext }: { website: 
                 {item.status === "scheduled" && !dirty && <p className="mt-3 text-sm text-muted">Approved and scheduled for {item.when}. Editing sends it back for approval.</p>}
 
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
-                  <button className="btn btn-lg" onClick={() => act("save")} disabled={!!busy || locked || !dirty}>{busy === "save" ? "Saving…" : "Save to Content Studio"}</button>
+                  <button className="btn btn-lg" onClick={() => act("save")} disabled={!!busy || locked || !dirty}>{busy === "save" ? "Saving…" : "Save draft"}</button>
                   <button className="btn btn-blue btn-lg" onClick={() => act("approve")} disabled={!!busy || locked || !checked || !local || !text.trim()}>
                     {busy === "approve" ? "Approving…" : item.status === "scheduled" && !dirty ? "Update time" : "Approve & schedule"}
                   </button>

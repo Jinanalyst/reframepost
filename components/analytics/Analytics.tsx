@@ -3,6 +3,7 @@ import Evidence from "./Evidence";
 import PerformanceLearning from "./PerformanceLearning";
 import { learnFromPerformance } from "@/lib/analytics/learning";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   delta, fmtInt, fmtMoney, fmtPct, logWidth, pct, RANGES, SOURCE_LABEL, type ContentRow, type RangeDays, type Report,
@@ -59,8 +60,16 @@ function ImpressionsCell({ row, onSaved }: { row: ContentRow; onSaved: () => voi
   );
 }
 
-export default function Analytics({ userId }: { userId: string }) {
-  const [range, setRange] = useState<RangeDays>(30);
+/** Results: KPIs, the customer funnel and per-post tables. The range is kept in ?days= so the rest of the page follows it. */
+export default function Analytics({ userId, initialRange = 30 }: { userId: string; initialRange?: RangeDays }) {
+  const [range, setRangeState] = useState<RangeDays>(initialRange);
+  const router = useRouter(), path = usePathname(), params = useSearchParams();
+  const setRange = (r: RangeDays) => {
+    setRangeState(r);
+    const next = new URLSearchParams(params);
+    next.set("days", String(r));
+    router.replace(path + "?" + next, { scroll: false });
+  };
   const [data, setData] = useState<Report | null>(null);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -114,17 +123,16 @@ export default function Analytics({ userId }: { userId: string }) {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="eyebrow">Conversion analytics</span>
+        <h1 className="text-[34px] leading-tight">Results</h1>
         <span className="inline-flex items-center gap-1.5 rounded-md bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-800" aria-live="polite">
           <span className={`h-1.5 w-1.5 rounded-full bg-[#1F8A4C] ${flash ? "animate-ping" : "animate-pulse"}`} aria-hidden="true" />
           Live{data ? ` · updated ${ago(data.generatedAt, now)}` : ""}
         </span>
       </div>
-      <h1 className="mt-2 text-[40px] leading-tight">What brought you customers</h1>
       <p className="mt-1 text-[15px] text-muted">See which posts and campaigns led to signups, inquiries and purchases.</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        {data && <Link className="rounded-full border border-line bg-white px-4 py-3 text-sm font-medium text-brand" href={data.profile ? "/growth?view=Conversions" : "/growth?view=Settings"}>
+        {data && <Link className="rounded-full border border-line bg-white px-4 py-3 text-sm font-medium text-brand" href={data.profile ? "/app/settings?tab=tracking" : "/app/settings?tab=profile"}>
           {data.profile ? "Website tracking · " + new URL(data.profile.website).hostname : "+ Set up Business Profile"}
         </Link>}
         <div role="tablist" aria-label="Date range" className="inline-flex flex-wrap items-center rounded-full border border-line bg-white p-1">
@@ -141,17 +149,16 @@ export default function Analytics({ userId }: { userId: string }) {
 
       {data && t && f && (
         <>
-          {!err && <div className="mt-5"><PerformanceLearning lesson={lesson} days={data.range.days} nextStrategy /></div>}
-          <Evidence data={data} userId={userId} stale={!!err} />
           {empty && (
             <div className="mt-5 rounded-2xl border border-brand/20 bg-[#EEF5FC] px-5 py-4 text-sm text-ink">
               <b>No events yet in this range.</b>{" "}
               {data.profile ? "Numbers appear here within seconds of the first visit, click or signup." : "Connect your website and add a tracking link to a post to start counting."}{" "}
-              <Link className="font-semibold text-brand" href={data.profile ? "/dashboard/studio" : "/growth?view=Settings"}>{data.profile ? "Add a tracking link in Content Studio" : "Set up Business Profile"} →</Link>
+              <Link className="font-semibold text-brand" href={data.profile ? "/app/create" : "/app/settings?tab=profile"}>{data.profile ? "Add a tracking link to a post in Create" : "Set up Business Profile"} →</Link>
             </div>
           )}
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Kpi label="Published posts" value={fmtInt(t["Published Posts"])} note={change("Published Posts", "Posts Reframe published")} />
             <Kpi label="Website visitors" value={fmtInt(f.visitors)} note={change("Website Visitors", "Tracked visits and manual counts")} />
             <Kpi label="Signups" value={fmtInt(t.Signups)} note={change("Signups", "Server and manual entries")} />
             <Kpi label="Customers" value={fmtInt(t.Customers)} note={change("Customers", "Unique buyers and manual counts")} />
@@ -162,6 +169,9 @@ export default function Analytics({ userId }: { userId: string }) {
             <Kpi label="Visitor → signup" value={fmtPct(t["Conversion Rate"])} note={change("Conversion Rate", "Matched visitor IDs only")} />
           </div>
 
+          <h2 className="mt-10 text-2xl">What brought you customers</h2>
+          {!err && <div className="mt-4"><PerformanceLearning lesson={lesson} days={data.range.days} nextStrategy /></div>}
+          <Evidence data={data} userId={userId} stale={!!err} />
           <div className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
             <section className="rounded-3xl border border-line bg-white p-6">
               <div className="flex items-center justify-between"><h2 className="font-sans text-base font-semibold">Customer acquisition funnel · tracked content only</h2><span className="text-xs text-muted">Step rate</span></div>
@@ -231,7 +241,7 @@ export default function Analytics({ userId }: { userId: string }) {
                 <table className="w-full min-w-[440px] text-sm">
                   <thead><tr className="border-b border-line text-right [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold"><th className="!text-left">Campaign</th><th>Visitors</th><th>Signups</th><th>Purchases</th><th>Revenue</th></tr></thead>
                   <tbody>
-                    {data.campaigns.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No campaigns yet. Give a tracking link a campaign name in Content Studio.</td></tr>}
+                    {data.campaigns.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No campaigns yet. Give a tracking link a campaign name when you add it in Create.</td></tr>}
                     {data.campaigns.map((c) => (
                       <tr key={c.campaign} className="border-b border-line text-right tabular-nums last:border-0 [&>td]:px-4 [&>td]:py-3"><td className="!text-left">{c.campaign}</td><td>{fmtInt(c.visitors)}</td><td>{fmtInt(c.signups)}</td><td>{fmtInt(c.purchases)}</td><td>{fmtMoney(c.revenue)}</td></tr>
                     ))}
@@ -245,7 +255,7 @@ export default function Analytics({ userId }: { userId: string }) {
                 <table className="w-full min-w-[560px] text-sm">
                   <thead><tr className="border-b border-line text-right [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold"><th className="!text-left">Post</th><th>Impressions</th><th>Clicks</th><th>Visitors</th><th>Signups</th></tr></thead>
                   <tbody>
-                    {data.content.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No tracked posts yet. <Link href="/dashboard/studio" className="font-semibold text-brand">Add a tracking link</Link> to a post.</td></tr>}
+                    {data.content.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No tracked posts yet. <Link href="/app/create" className="font-semibold text-brand">Add a tracking link</Link> to a post.</td></tr>}
                     {data.content.map((c) => (
                       <tr key={c.id} className="border-b border-line text-right tabular-nums last:border-0 [&>td]:px-4 [&>td]:py-3">
                         <td className="max-w-[260px] !text-left"><div className="truncate font-medium" title={c.title}>{c.title}</div><div className="text-xs text-muted">{c.campaign ?? "No campaign"} · {c.id.slice(0, 8)}</div></td>
@@ -277,7 +287,7 @@ export default function Analytics({ userId }: { userId: string }) {
 
           <div className="mt-5 grid gap-5 rounded-2xl border border-line bg-white p-5 text-sm md:grid-cols-3">
             <div><div className="font-semibold text-green-800">✓ Verified only</div><p className="mt-1 text-ink/80">Revenue includes only server purchases with a value. Manual purchases count toward customers and purchases.</p></div>
-            <div><div className="font-semibold">Website events</div><p className="mt-1 text-ink/80">Send visits, signups and purchase values in cents. <Link className="text-brand" href="/growth?view=Conversions">Set up server events</Link></p></div>
+            <div><div className="font-semibold">Website events</div><p className="mt-1 text-ink/80">Send visits, signups and purchase values in cents. <Link className="text-brand" href="/app/settings?tab=tracking">Set up server events</Link></p></div>
             <div><div className="font-semibold">&quot;—&quot; vs &quot;0&quot;</div><p className="mt-1 text-ink/80">— means no value was recorded or a rate is unavailable. 0 means a zero count or value.</p></div>
           </div>
         </>

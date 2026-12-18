@@ -20,7 +20,7 @@ export default function Links({
           {paid
             ? "In Create, generate a draft, open Add tracking link and enter your website URL. Approve the post to connect it to reporting."
             : "Track links and website events with lifetime access. Your free plan includes missions and content ideas."}{" "}
-          <a className="text-brand" href={paid ? "/dashboard" : "/paywall"}>
+          <a className="text-brand" href={paid ? "/app/create" : "/paywall"}>
             {paid ? "Open Create" : "See plans"} →
           </a>
         </section>

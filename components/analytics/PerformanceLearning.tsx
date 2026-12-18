@@ -20,7 +20,7 @@ export default function PerformanceLearning({ lesson, days, nextStrategy = false
           </dl>
           <p className="mt-4 text-sm"><b>Next experiment:</b> {lesson.experiment}</p>
           <p className="mt-2 text-xs text-muted">This is an observed difference between tracked links, not proof that the content caused it. Counts can include manually recorded events.</p>
-          {nextStrategy && <Link className="mt-3 inline-block text-sm font-semibold text-brand" href="/growth?view=Content%20Strategy&amp;next=1">Use the signal in next week’s strategy →</Link>}
+          {nextStrategy && <Link className="mt-3 inline-block text-sm font-semibold text-brand" href="/app?next=1">Use the signal in next week’s plan →</Link>}
         </>
       ) : (
         <p className="mt-2 text-sm text-muted">Not enough comparable evidence yet. Use separate tracking links on two posts on the same channel and log at least 100 impressions each. This panel waits for comparable event data rather than guessing a winner.</p>
