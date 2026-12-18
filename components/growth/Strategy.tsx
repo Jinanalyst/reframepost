@@ -107,7 +107,7 @@ export default async function Strategy({
         {plan.slice(0, limit).map((base, i) => {
           const [topic, hook, reason] = ai?.[i].split("|") ?? [base.topic, base.hook, base.reason];
           const idea: Idea = { ...base, topic, hook, reason };
-          const create = "/app/create?" + new URLSearchParams({ idea: (idea.hook + "\n" + idea.source).slice(0, 1000), objective: idea.objective });
+          const create = "/app/create?" + new URLSearchParams({ idea: [idea.hook, idea.source].map((s) => s.trim()).filter(Boolean).join("\n").slice(0, 1000), objective: idea.objective });
           return (
             <article className="card flex flex-col gap-3 p-5" key={i}>
               <div className="eyebrow">Post {i + 1} · {idea.type} · {idea.format}</div>
