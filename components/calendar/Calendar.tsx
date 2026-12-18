@@ -12,9 +12,10 @@ const first = (t: string) => t.split("\n").find((l) => l.trim())?.trim() ?? "";
 const NEEDS_YOU: DisplayStatus[] = ["manual_due", "failed", "awaiting_approval"];
 const LEGEND: DisplayStatus[] = ["awaiting_approval", "scheduled", "manual_due", "publishing", "published", "failed", "cancelled"];
 
-export default function Calendar({ tz, today, linkedin }: { tz: string; today: string; linkedin: LinkedInInfo }) {
-  const [view, setView] = useState<View>("month");
-  const [anchor, setAnchor] = useState(today);
+/** initialDay opens the Day view on that date (e.g. right after scheduling a post); actions go next to "Schedule a post". */
+export default function Calendar({ tz, today, linkedin, initialDay, actions }: { tz: string; today: string; linkedin: LinkedInInfo; initialDay?: string; actions?: React.ReactNode }) {
+  const [view, setView] = useState<View>(initialDay ? "day" : "month");
+  const [anchor, setAnchor] = useState(initialDay || today);
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -72,11 +73,11 @@ export default function Calendar({ tz, today, linkedin }: { tz: string; today: s
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-4xl">Calendar</h1>
-          <p className="mt-2 text-lg text-muted">Times are in {tz}. Scheduled LinkedIn posts publish from our server, even with this tab closed.</p>
-        </div>
+        <p className="max-w-xl text-muted">Times are in {tz}. Scheduled LinkedIn posts publish from our server, even with this tab closed.</p>
+        <div className="flex flex-wrap gap-2">
+        {actions}
         <button className="btn btn-dark btn-lg" onClick={() => setWizard({ local: view === "day" && anchor > today ? `${anchor}T09:00` : undefined })}>Schedule a post</button>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

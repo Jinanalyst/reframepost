@@ -7,7 +7,7 @@ export type DisplayStatus =
 
 export const STATUS_LABEL: Record<DisplayStatus, string> = {
   draft: "Draft",
-  awaiting_approval: "Awaiting approval",
+  awaiting_approval: "Draft",
   scheduled: "Scheduled",
   manual_due: "Manual action needed",
   publishing: "Publishing",

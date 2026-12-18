@@ -3,31 +3,16 @@ import { makeLink } from "@/app/growth/actions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { StudioData, StudioItem, DayCell } from "@/lib/studio/server";
-import { dayLabel, DOW_LABELS, STATUS_LABEL, weekday, type PublishMode } from "@/lib/calendar/core";
+import type { StudioData, StudioItem } from "@/lib/studio/server";
+import { STATUS_LABEL, type PublishMode } from "@/lib/calendar/core";
 import { guard } from "@/lib/studio/guard";
 import type { ScoreContext } from "@/lib/studio/scores";
 import DraftScores from "./DraftScores";
 
 const POLL_MS = 15_000;
 const FORMAT: Record<string, string> = { story: "Story", insight: "Insight", list: "List", contrarian: "Contrarian", short: "Short" };
-const CELL: Record<DayCell["status"], string> = {
-  empty: "border border-dashed border-line bg-[#FAFAF8] text-muted",
-  draft: "bg-black/5 text-muted",
-  awaiting_approval: "bg-amber-50 text-amber-800",
-  scheduled: "bg-blue-50 text-brand",
-  manual_due: "bg-violet-100 text-violet-800",
-  publishing: "bg-amber-100 text-amber-900",
-  published: "bg-green-50 text-green-800",
-  failed: "bg-red-50 text-red-700",
-  cancelled: "bg-black/5 text-muted",
-};
-const CELL_TEXT: Record<DayCell["status"], string> = {
-  empty: "Empty slot", draft: "Draft", awaiting_approval: "Needs approval", scheduled: "Scheduled", manual_due: "Post it yourself",
-  publishing: "Publishing…", published: "Published · confirmed", failed: "Failed · retry", cancelled: "Cancelled",
-};
 const QUEUE_LABEL: Partial<Record<StudioItem["status"], string>> = {
-  awaiting_approval: "Awaiting your approval", draft: "Draft", scheduled: "Scheduled", failed: "Failed", manual_due: "Manual action needed", publishing: "Publishing",
+  awaiting_approval: "Draft · awaiting your approval", draft: "Draft", scheduled: "Scheduled", failed: "Failed", manual_due: "Manual action needed", publishing: "Publishing",
 };
 const firstLine = (t: string) => t.split("\n").find((l) => l.trim())?.trim() ?? "Untitled";
 const PLACEHOLDER = /\[tracking link\]/i;
@@ -39,7 +24,7 @@ async function post(body: object) {
   return j;
 }
 
-export default function Studio({ tz, slotTime, voice, website, scoreContext }: { website: string | null; tz: string; slotTime: string; voice: boolean; scoreContext: ScoreContext }) {
+export default function Studio({ tz, voice, website, scoreContext }: { website: string | null; tz: string; voice: boolean; scoreContext: ScoreContext }) {
   const router = useRouter();
   const [data, setData] = useState<StudioData | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -141,44 +126,22 @@ export default function Studio({ tz, slotTime, voice, website, scoreContext }: {
     setBusy(null);
   }
 
-  const weekTitle = data ? `${dayLabel(data.week[0].day)}–${data.week[6].day.slice(5, 7) === data.week[0].day.slice(5, 7) ? Number(data.week[6].day.slice(8)) : dayLabel(data.week[6].day)}` : "";
   const hookStale = hook && hook.for !== text.split(/\n\s*\n/)[0];
 
   return (
     <div className="min-w-0">
-      <span className="eyebrow">Content Studio</span>
-      <h1 className="mt-2 text-[40px] leading-tight">Review, approve, schedule</h1>
-      <p className="mt-1 text-[15px] text-muted">Review your drafts and approve the exact text before publishing.</p>
+      <p className="text-[15px] text-muted">Review each draft and approve the exact text before it publishes.</p>
 
       {loadErr && <p role="alert" className="mt-4 text-sm text-red-700">{loadErr}</p>}
       {!data && !loadErr && <p className="mt-8 text-muted">Loading…</p>}
 
       {data && (
         <>
-          <section className="card mt-6 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-sans text-base font-semibold">Publishing calendar · {weekTitle}</h2>
-              <Link href="/dashboard/calendar" className="text-xs text-muted hover:text-ink">LinkedIn · {slotTime} your time</Link>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {data.week.map((c) => {
-                const first = data.items.find((i) => i.local?.startsWith(c.day));
-                return (
-                  <button key={c.day} disabled={!first || !!busy} onClick={() => first && (!dirty || confirm("Discard your unsaved edits?")) && pick(first, data)}
-                    className={`min-h-[64px] rounded-xl px-3 py-2 text-left text-[13px] enabled:hover:ring-1 enabled:hover:ring-ink/20 ${CELL[c.status]} ${c.day === data.today ? "ring-2 ring-ink/70" : ""}`}>
-                    <span className="block font-semibold">{DOW_LABELS[weekday(c.day)]} <span className="font-normal opacity-70">{Number(c.day.slice(8))}</span></span>
-                    {CELL_TEXT[c.status]}{c.count > 1 ? ` · ${c.count}` : ""}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <section className="min-w-0">
-              <h2 className="font-sans text-base font-semibold">Queue <span className="font-normal text-muted">· {data.items.length}</span></h2>
+              <h2 className="font-sans text-base font-semibold">Drafts <span className="font-normal text-muted">· {data.items.length}</span></h2>
               {data.items.length === 0 && (
-                <div className="card mt-3 p-5 text-sm text-muted">Nothing waiting. <Link href="/dashboard" className="font-semibold text-brand">Reframe a tweet</Link> to make a draft.</div>
+                <div className="card mt-3 p-5 text-sm text-muted">Nothing waiting. <Link href="/app/create" className="font-semibold text-brand">Reframe a tweet</Link> to make a draft.</div>
               )}
               <ul className="mt-3 space-y-3">
                 {data.items.map((it) => (
@@ -204,7 +167,7 @@ export default function Studio({ tz, slotTime, voice, website, scoreContext }: {
                     <button onClick={scoreHook} disabled={busy === "hook" || !text.trim()} className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink hover:border-ink/30" title={hook?.tip}>
                       {busy === "hook" ? "Scoring…" : hook ? `Hook score ${hook.score}/100${hookStale ? " · re-check" : ""}` : "Check hook score"}
                     </button>
-                    <Link href="/dashboard#voice-panel" className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink">Voice DNA: {voice ? "on" : "add samples"}</Link>
+                    <Link href="/app/settings?tab=voice" className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink">Voice DNA: {voice ? "on" : "add samples"}</Link>
                   </div>
                 </div>
                 {hook && <p className="mt-2 text-xs text-muted">{hook.verdict} {hook.tip}</p>}
@@ -248,7 +211,7 @@ export default function Studio({ tz, slotTime, voice, website, scoreContext }: {
                   <div><span className="font-semibold">Tracking link</span>
                     <div className="mt-1 flex min-h-[42px] items-center">
                       {hasLink ? <span className="text-green-800">✓ added</span>
-                        : !website ? <Link className="font-semibold text-brand" href="/growth?view=Settings">Set up Business Profile</Link>
+                        : !website ? <Link className="font-semibold text-brand" href="/app/settings?tab=profile">Set up Business Profile</Link>
                         : <button className="font-semibold text-brand hover:underline" onClick={() => setLinkForm({ destination: website, campaign: "" })} disabled={locked}>+ Add tracking link</button>}
                     </div>
                   </div>
@@ -262,7 +225,7 @@ export default function Studio({ tz, slotTime, voice, website, scoreContext }: {
                     <input className="field !py-2 text-sm" placeholder="Campaign" required maxLength={80} value={linkForm.campaign} aria-label="Campaign"
                       onChange={(e) => setLinkForm({ ...linkForm, campaign: e.target.value })} />
                     <div className="flex gap-2"><button className="btn btn-dark !py-2" disabled={!!busy || !linkForm.campaign.trim() || !linkForm.destination.trim()}>Add</button><button type="button" className="btn !py-2" onClick={() => setLinkForm(null)}>Cancel</button></div>
-                    <p className="text-xs text-muted sm:col-span-3">Use an HTTPS URL on your Business Profile website. We add campaign tags and track clicks.{" "}<Link href="/growth?view=Conversions" className="text-brand">(set up tracking)</Link>.</p>
+                    <p className="text-xs text-muted sm:col-span-3">Use an HTTPS URL on your Business Profile website. We add campaign tags and track clicks.{" "}<Link href="/app/settings?tab=tracking" className="text-brand">(set up tracking)</Link>.</p>
                   </form>
                 )}
 
