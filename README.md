@@ -38,14 +38,6 @@ Every LinkedIn version is written in the user's own voice, learned from their X 
 - Learning: a post the user edited by hand and then approved stores generated vs final text; every 5 edits the profile is updated. `/dashboard/voice` shows the profile (editable), its history and "Undo this change".
 - Per-user API call log: `api_calls` (x_read, ai_rewrite, ai_voice_analyze, ai_voice_compare, ai_voice_learn per day).
 
-## X Autopilot (admin only)
-`/admin/autopilot`: the admin approves a batch of X posts once and the existing cron publishes them on schedule. Everyone else gets a 404.
-- Run `migrations/0004_x_autopilot.sql` once before deploying. Reconnect X from the Autopilot page to grant `tweet.write` + `media`.
-- Posts: import (paste with `---` lines or CSV `text,date,time,image`) or "Write 30 posts" (existing AI chain). Only approved posts publish; any edit sends a post back to draft. Duplicates and near-duplicates are refused.
-- Publishing runs inside `/api/cron/publish` (every minute). Each post is claimed with one conditional UPDATE. Timeout or unclear answer → `needs_check`, never retried. Rate limit → waits for the reset. Expired login or restricted account → pauses everything. A slot missed by more than 2 hours moves to the next free slot.
-- Cost: prices in `lib/autopilot/config.ts`; hard monthly cap `AUTOPILOT_MONTHLY_CAP_USD` (default $5).
-- Test mode: `AUTOPILOT_DRY_RUN` is on unless set to `false`. Tests: `npm test`.
-
 ## Status
 Implemented: landing + live demo, signup/checkout redirect, onboarding, dashboard (paste → 5 versions: Story, Insight, List, Contrarian, Short → approve & post now / approve & schedule), queue (drafts awaiting approval, edit → back to draft, reschedule, delete, slots), billing, cron publisher (3 retries, row locking), Polar webhook (idempotent, refunds), encrypted LinkedIn tokens, per-user query scoping, rate limits (five complete drafts per free account per UTC day, five per browser and IP per UTC day for guests, unlimited paid AI rewrites and hook checks, three manual X syncs per day).
 Also: X OAuth + daily sync + top-tweet scoring, admin (`ADMIN_EMAILS`, `/admin`).

@@ -3,7 +3,6 @@ import { timingSafeEqual } from "node:crypto";
 import { runDue } from "@/lib/publish";
 import { autoSyncDue } from "@/lib/x";
 import { cleanupImages } from "@/lib/images";
-import { autopilotTick } from "@/lib/autopilot/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,9 +26,7 @@ async function handle(req: NextRequest) {
   const sync = process.env.X_CLIENT_ID && process.env.X_CRON_SYNC === "true" ? await autoSyncDue(3).catch((e) => { console.error("auto sync failed", e); return null; }) : null;
   // Image files: deleted 7 days after posting (cancelled posts delete theirs right away).
   const images = await cleanupImages().catch((e) => { console.error("image cleanup failed", e); return null; });
-  // X Autopilot (admin only): due approved X posts. Separate from LinkedIn; a failure here never blocks it.
-  const autopilot = await autopilotTick().catch((e) => { console.error("autopilot tick failed", e instanceof Error ? e.message : e); return null; });
-  return NextResponse.json({ publish, sync, images, autopilot });
+  return NextResponse.json({ publish, sync, images });
 }
 export const GET = handle;
 export const POST = handle;

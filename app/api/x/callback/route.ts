@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     return fail("x");
   }
   const nxt = req.cookies.get("x_next")?.value;
-  const back = nxt === "autopilot" ? "/admin/autopilot?connected=x" : nxt === "onboarding" ? "/onboarding?connected=x" : "/app/settings?tab=accounts&connected=x";
+  const back = nxt === "onboarding" ? "/onboarding?connected=x" : "/app/settings?tab=accounts&connected=x";
   const r = NextResponse.redirect(`${site}${back}`);
   r.cookies.delete({ name: "x_state", path: "/api/x" }); r.cookies.delete({ name: "x_verifier", path: "/api/x" }); r.cookies.delete({ name: "x_next", path: "/api/x" });
   return r;

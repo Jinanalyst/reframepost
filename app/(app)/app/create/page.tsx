@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import Reframer from "@/components/Reframer";
 import { hasAccess, requireUser } from "@/lib/session";
 import Demo from "@/components/Demo";
@@ -8,7 +8,6 @@ import { nextFreeSlot, utcToLocal } from "@/lib/publish";
 import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
 import { MANUAL_SYNCS_PER_DAY, getTweet, recentTweets, stripLinks, topTweets } from "@/lib/x";
-import { canUseAutopilot } from "@/lib/autopilot/core";
 import { profileOf } from "@/lib/growth-db";
 import { objectiveFor, objectives, type Objective } from "@/lib/growth";
 import { getProfile } from "@/lib/voice-dna/server";
@@ -27,7 +26,7 @@ function relDay(d: Date, tz: string) {
 const weekday = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
 const shortDate = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
 
-export default async function Create({ searchParams }: { searchParams: Promise<{ error?: string; autopilot?: string; idea?: string; objective?: string; tweet?: string }> }) {
+export default async function Create({ searchParams }: { searchParams: Promise<{ error?: string; idea?: string; objective?: string; tweet?: string }> }) {
   const u = await requireUser();
   const sp = await searchParams;
   if (!hasAccess(u)) return <Demo />; // free plan: the limited demo, as before
@@ -40,9 +39,6 @@ export default async function Create({ searchParams }: { searchParams: Promise<{
     getProfile(u.id).catch(() => undefined),
   ]);
   const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
-  // "Send to LinkedIn" from X Autopilot (admin only): open that X post in the Paste tab.
-  const fromAutopilot = sp.autopilot && canUseAutopilot(u) ? (await db.select({ text: schema.autopilotPosts.text }).from(schema.autopilotPosts)
-    .where(and(eq(schema.autopilotPosts.id, sp.autopilot), eq(schema.autopilotPosts.userId, u.id))).limit(1))[0]?.text : undefined;
   // "Write the LinkedIn version" on Today: open that tweet and reframe it right away.
   const fromToday = x && sp.tweet && /^\d{1,32}$/.test(sp.tweet) ? await getTweet(u.id, sp.tweet) : undefined;
   const syncsUsed = x ? await getCount(`xsync:${u.id}`) : 0;
@@ -75,7 +71,7 @@ export default async function Create({ searchParams }: { searchParams: Promise<{
         } : null}
         top={top.map(toCard)}
         recent={recent.map(toCard)}
-        initialPaste={fromAutopilot ?? sp.idea?.slice(0, 1500)}
+        initialPaste={sp.idea?.slice(0, 1500)}
         initialObjective={(objectives as readonly string[]).includes(sp.objective ?? "") ? sp.objective as Objective : undefined}
         business={bp ? { fromGoal: objectiveFor(bp) } : null}
       />

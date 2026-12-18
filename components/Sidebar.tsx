@@ -15,7 +15,7 @@ export const NAV: Item[] = [
   { href: "/app/results", label: "Results" },
   { href: "/app/settings", label: "Settings" },
 ];
-const ADMIN: Item[] = [{ href: "/admin", label: "Admin" }, { href: "/admin/autopilot", label: "X Autopilot" }];
+const ADMIN: Item[] = [{ href: "/admin", label: "Admin" }];
 
 /** "/app" is active only on itself; the others also on their sub-paths. */
 const isActive = (path: string, href: string) => href === "/app" ? path === "/app" : path === href || path.startsWith(href + "/");

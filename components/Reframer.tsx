@@ -59,7 +59,7 @@ export default function Reframer({ voice = null, nextSlot, nextSlotLocal, tz, x,
   business?: { fromGoal: Objective | null } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
-  /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
+  /** Text to open in the Paste tab (e.g. an idea passed in the URL). */
   initialPaste?: string;
   /** Objective to preselect (e.g. from a recommended post on Today). */
   initialObjective?: Objective;

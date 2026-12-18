@@ -6,16 +6,6 @@ import { logCall } from "@/lib/calls";
 
 const { xAccounts, tweets, apiUsage } = schema;
 export const X_SCOPES = "tweet.read users.read offline.access";
-/**
- * Admin only (X Autopilot): read scopes plus posting. The media upload scope is "media.write": X's authorize page
- * rejects unknown scopes such as "media" ("You weren't able to give access to the App"). X_MEDIA_SCOPE overrides it.
- */
-export const xWriteScopes = () => `${X_SCOPES} tweet.write ${process.env.X_MEDIA_SCOPE?.trim() || "media.write"}`;
-/** Does a granted scope string allow creating posts with images? */
-export const canPost = (scopes: string | null | undefined) => {
-  const s = new Set((scopes ?? "").split(/\s+/));
-  return s.has("tweet.write") && (s.has("media") || s.has("media.write"));
-};
 export const X_COST_PER_READ = 0.005; // USD, pay-per-use estimate
 export const MANUAL_SYNCS_PER_DAY = 3;
 const API = "https://api.x.com/2";
@@ -64,14 +54,6 @@ async function accessToken(acct: Acct): Promise<string> {
     if (e instanceof XError && e.disconnected) throw new XError("X session expired. Reconnect X.", true);
     throw e;
   }
-}
-
-/** A valid token for posting (Autopilot). Throws XError with a user-facing reason when there is none. */
-export async function postingToken(userId: string) {
-  const acct = await getAcct(userId);
-  if (!acct) throw new XError("X isn't connected. Connect X to allow posting.", true);
-  if (!canPost(acct.scopes)) throw new XError("Reconnect X to allow posting.", true);
-  return { token: await accessToken(acct), username: acct.username, xUserId: acct.xUserId };
 }
 
 export async function xMe(token: string) {
