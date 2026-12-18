@@ -101,7 +101,7 @@ export default function ProfileSteps({ initial }: { initial?: Profile }) {
         try {
           const result = await save(data);
           if (result.error) setError(result.error);
-          else window.location.assign("/growth");
+          else window.location.assign(initial ? "/app/settings?tab=profile&toast=" + encodeURIComponent("Business Profile saved.") : "/app");
         } catch {
           setError(
             "We couldn’t save your profile. Your answers are still here. Please try again.",
