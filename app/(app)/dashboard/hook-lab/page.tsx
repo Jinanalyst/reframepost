@@ -1,9 +1,10 @@
 import DraftLab from "@/components/DraftLab";
+import { requirePaidUser } from "@/lib/session";
 
 export const metadata = { title: "Hook Lab — Reframe" };
 
-// The shared dashboard layout enforces lifetime access.
-export default function HookLabPage() {
+export default async function HookLabPage() {
+  await requirePaidUser();
   return (
     <>
       <h1 className="text-[34px] leading-tight">Hook Lab</h1>
