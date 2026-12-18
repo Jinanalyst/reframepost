@@ -1,138 +1,139 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { hasAccess, requireUser } from "@/lib/session";
 import { db, schema } from "@/lib/db";
-import { profileOf, records } from "@/lib/growth-db";
-import { week } from "@/lib/growth";
+import { profileOf } from "@/lib/growth-db";
 import { linkedinStatus } from "@/lib/linkedin";
-import { buildReport } from "@/lib/analytics/core";
-import { learnFromPerformance } from "@/lib/analytics/learning";
 import { utcToLocal } from "@/lib/publish";
-import { dailyMissions, fmtStat, growthReport, planDay } from "@/lib/growth-report";
-import Strategy, { weekly } from "@/components/growth/Strategy";
-import { complete } from "@/components/growth/actions";
+import { topTweets } from "@/lib/x";
+import { explainYesterday } from "@/lib/today";
+import Strategy from "@/components/growth/Strategy";
 
 export const metadata = { title: "Today — Reframe" };
 export const maxDuration = 90;
 
-const KPIS = ["Published Posts", "Link Clicks", "Signups"] as const;
+type Counts = { likeCount: number; retweetCount: number; replyCount: number; quoteCount: number; bookmarkCount: number; impressionCount: number };
+const reactions = (t: Counts) => t.likeCount + t.retweetCount + t.replyCount + t.quoteCount + t.bookmarkCount;
+const num = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v));
+const metrics = (t: Counts) => `${num(t.impressionCount)} views · ${num(reactions(t))} reactions`;
 
-function Mission({ day, task, done, today }: { day: number; task: string; done: boolean; today?: boolean }) {
-  return (
-    <form action={complete}>
-      <button name="day" value={day} aria-pressed={done}
-        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-black/[0.04] ${today ? "bg-blue-50 font-semibold" : ""}`}>
-        <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full border text-xs ${done ? "border-brand bg-brand text-white" : "border-line"}`}>{done ? "✓" : ""}</span>
-        <span>Day {day} · {task}</span>
-      </button>
-    </form>
-  );
-}
-
-export default async function Today({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function Today() {
   const u = await requireUser();
   const paid = hasAccess(u);
-  const next = (await searchParams).next === "1";
-  const row = await profileOf(u.id);
-  const p = row?.profile;
+  const tz = u.timezone || "UTC";
+  const day = (d: Date) => utcToLocal(d, tz).slice(0, 10);
+  const since = new Date(Date.now() - 17 * 864e5);
 
-  const [xCount, li] = paid
-    ? await Promise.all([db.$count(schema.xAccounts, eq(schema.xAccounts.userId, u.id)), linkedinStatus(u.id)])
-    : [0, null];
+  const [row, xCount, li] = await Promise.all([
+    profileOf(u.id),
+    paid ? db.$count(schema.xAccounts, eq(schema.xAccounts.userId, u.id)) : 0,
+    paid ? linkedinStatus(u.id) : null,
+  ]);
+  const p = row?.profile;
   const needsAccounts = paid && (!xCount || !li?.connected);
 
-  if (!p) {
-    return (
-      <div className="grid gap-6 pb-12">
-        <h1 className="text-[34px] leading-tight">Today</h1>
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-ink p-7 text-white">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-blue-200">Step 1</div>
-            <h2 className="my-2 text-2xl">Tell Reframe about your business</h2>
-            <p className="text-sm text-white/80">Your audience, their problems and your goal shape every recommendation and draft.</p>
-          </div>
-          <Link className="btn btn-blue" href="/app/settings?tab=profile">Set up Business Profile →</Link>
-        </section>
-        {needsAccounts && <ConnectCard x={!!xCount} linkedin={!!li?.connected} />}
-      </div>
-    );
-  }
+  const [picks, tweets, posted, facts, links] = paid ? await Promise.all([
+    xCount ? topTweets(u.id, 3) : [],
+    db.select().from(schema.tweets).where(and(eq(schema.tweets.userId, u.id), gte(schema.tweets.createdAt, since))),
+    db.select({ at: schema.scheduledPosts.postedAt }).from(schema.scheduledPosts)
+      .where(and(eq(schema.scheduledPosts.userId, u.id), eq(schema.scheduledPosts.status, "posted"), gte(schema.scheduledPosts.postedAt, since))),
+    db.select().from(schema.growthEvents).where(and(eq(schema.growthEvents.userId, u.id), gte(schema.growthEvents.at, since))),
+    db.$count(schema.growthLinks, eq(schema.growthLinks.userId, u.id)),
+  ]) : [[], [], [], [], 0];
 
-  const report = await growthReport(u.id, 7);
-  const history = next && paid ? await records(u.id, 90) : null;
-  const lesson = history ? learnFromPerformance(buildReport({
-    rows: history.events, links: history.urls, posts: history.posts, days: 90, now: Date.now(),
-    dayOf: (date) => utcToLocal(date, u.timezone || "UTC").slice(0, 10), profile: null,
-  }).content) : null;
-  // Next week's action plan, only when the tracked clicks actually separate the posts.
-  const advice = paid && report.enough ? await weekly(u.id, p, week(), report.performance, paid, true) : null;
-  const today = planDay(row.started);
-  const mission = dailyMissions[today - 1];
+  const today = day(new Date());
+  const y = explainYesterday({
+    today,
+    tweets: tweets.map((t) => ({ day: day(t.createdAt), text: t.text, impressions: t.impressionCount, engagements: reactions(t) })),
+    linkedinPosted: posted.filter((r) => r.at && day(r.at) === day(new Date(Date.now() - 864e5))).length,
+    facts: facts.map((f) => ({ day: day(f.at), kind: f.kind, amount: f.amount, value: f.value })),
+    tracking: links > 0,
+  });
+  const [pick, ...more] = picks;
+  const goal = p?.["Main Business Goal"]?.trim();
 
   return (
     <div className="grid min-w-0 grid-cols-1 content-start gap-8 pb-12 [overflow-wrap:anywhere]">
-      <h1 className="text-[34px] leading-tight">Today</h1>
+      <div>
+        <h1 className="text-[34px] leading-tight">Today</h1>
+        <p className="mt-1.5 text-base text-muted">What to post today, and how yesterday went.</p>
+      </div>
 
       {needsAccounts && <ConnectCard x={!!xCount} linkedin={!!li?.connected} />}
 
-      <section aria-labelledby="today-mission" className="rounded-3xl bg-ink p-6 text-white sm:p-7">
-        <div className="text-xs font-semibold uppercase tracking-wider text-blue-200">Today&apos;s task · Day {today} of 30 · {p["Main Business Goal"]}</div>
-        <form action={complete} className="mt-3">
-          <button name="day" value={mission.day} aria-pressed={row.completed.includes(mission.day)}
-            className="flex cursor-pointer items-center gap-3 text-left">
-            <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${row.completed.includes(mission.day) ? "border-white bg-white text-ink" : "border-white/60"}`}>{row.completed.includes(mission.day) ? "✓" : ""}</span>
-            <h2 id="today-mission" className={`text-2xl ${row.completed.includes(mission.day) ? "line-through opacity-70" : ""}`}>{mission.task}</h2>
-          </button>
-        </form>
-        <details className="group mt-4">
-          <summary className="cursor-pointer list-none text-sm text-white/80 underline [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">See all 30 days · {row.completed.length}/30 done</span>
-            <span className="hidden group-open:inline">Hide the 30-day plan</span>
-          </summary>
-          <div className="mt-4 grid gap-4 rounded-2xl bg-white p-4 text-ink sm:grid-cols-2">
-            {[1, 2, 3, 4].map((w) => {
-              const days = dailyMissions.filter((m) => m.week === w);
-              const done = days.filter((m) => row.completed.includes(m.day)).length;
-              return (
-                <div key={w}>
-                  <h3 className="px-3 text-sm font-semibold">Week {w} · {days[0].weekTitle} <span className="font-normal text-muted">· {done}/{days.length}</span></h3>
-                  <div className="mt-1">{days.map((m) => <Mission key={m.day} day={m.day} task={m.task} done={row.completed.includes(m.day)} today={m.day === today} />)}</div>
-                </div>
-              );
-            })}
+      <section aria-labelledby="today-post" className="grid gap-3">
+        <h2 id="today-post" className="text-xl">Post this today</h2>
+        {pick ? (
+          <>
+            <article className="rounded-3xl bg-ink p-6 text-white sm:p-7">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-200">
+                <span>Your best X post not yet on LinkedIn</span>
+                {pick.why && <span className="rounded-full bg-white/10 px-2.5 py-0.5 normal-case tracking-normal text-white">{pick.why}</span>}
+              </div>
+              <p className="mt-3 line-clamp-6 whitespace-pre-line text-lg leading-relaxed">{pick.text}</p>
+              <p className="mt-3 text-sm text-white/70">On X: {metrics(pick)}</p>
+              <p className="mt-4 text-sm text-white/80">
+                It already worked on X. Reframe rewrites it for LinkedIn in your voice{goal ? <> and points it to your goal: <b>{goal}</b></> : null}.
+              </p>
+              <Link className="btn btn-blue mt-5" href={`/app/create?tweet=${pick.id}`}>Write the LinkedIn version →</Link>
+            </article>
+            {more.length > 0 && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {more.map((t) => (
+                  <article key={t.id} className="card flex flex-col gap-2 p-5">
+                    <div className="eyebrow">Or this one{t.why ? ` · ${t.why}` : ""}</div>
+                    <p className="line-clamp-3 whitespace-pre-line text-sm">{t.text}</p>
+                    <p className="text-xs text-muted">On X: {metrics(t)}</p>
+                    <Link className="mt-auto self-start text-sm font-semibold text-brand" href={`/app/create?tweet=${t.id}`}>Write this one →</Link>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!p && (
+              <p className="text-sm text-muted">Want these posts to bring in customers? <Link className="font-semibold text-brand" href="/app/settings?tab=profile">Add your business</Link> and every post will point to your offer.</p>
+            )}
+          </>
+        ) : p ? (
+          <Strategy id={u.id} p={p} paid={paid} next={false} performance={null} lesson={null} />
+        ) : (
+          <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
+            <p className="max-w-xl text-sm text-muted">{paid
+              ? "Connect X and Reframe will pick your best post to bring to LinkedIn. Or tell it about your business and it will suggest posts that lead to sales."
+              : "Tell Reframe about your business and it will suggest posts that lead to sales."}</p>
+            <Link className="btn btn-blue" href="/app/settings?tab=profile">Set up Business Profile →</Link>
           </div>
-        </details>
+        )}
       </section>
 
-      <section aria-labelledby="today-posts" className="grid gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="today-posts" className="text-xl">{next ? "Next week's recommended posts" : "This week's recommended posts"}</h2>
-          <Link className="text-sm font-semibold text-brand" href={next ? "/app" : "/app?next=1"}>{next ? "← This week" : "Plan next week →"}</Link>
-        </div>
-        <Strategy id={u.id} p={p} paid={paid} next={next} performance={report.performance} lesson={lesson} />
-      </section>
-
-      {!needsAccounts && (
-        <section aria-labelledby="today-kpis" className="grid gap-3">
+      {paid && (
+        <section aria-labelledby="today-yesterday" className="grid gap-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="today-kpis" className="text-xl">Last 7 days</h2>
+            <h2 id="today-yesterday" className="text-xl">Yesterday</h2>
             <Link className="text-sm font-semibold text-brand" href="/app/results">All results →</Link>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {KPIS.map((k) => (
-              <div className="card p-5" key={k}>
-                <h3 className="text-sm text-muted">{k}</h3>
-                <div className="my-2 text-3xl font-semibold">{fmtStat(report.current[k], k)}</div>
-                <p className="text-xs text-muted">Previous 7 days · {fmtStat(report.prev[k], k)}</p>
-              </div>
-            ))}
+          <div className="card grid gap-5 p-6">
+            <div className={`grid grid-cols-2 gap-3 ${y.business ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+              <Stat label="X views" value={y.x.impressions} />
+              <Stat label="X reactions" value={y.x.engagements} />
+              <Stat label="LinkedIn posts" value={y.linkedin} />
+              {y.business && <Stat label="Clicks · sales" value={`${y.business.clicks} · ${y.business.purchases}`} />}
+            </div>
+            <ul className="grid gap-1.5 text-[15px] leading-relaxed">
+              {y.lines.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+            <p className="text-xs text-muted">X numbers are from the last sync. Posts keep collecting views for a day or two.</p>
           </div>
         </section>
       )}
+    </div>
+  );
+}
 
-      {advice && advice.length > 0 && (
-        <p className="rounded-2xl border border-line bg-white px-5 py-4 text-sm"><b>Next week:</b> {advice.join(" ")}</p>
-      )}
+function Stat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-2xl bg-black/[0.03] p-4">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="mt-1 text-2xl font-semibold">{typeof value === "number" ? value.toLocaleString("en-US") : value}</div>
     </div>
   );
 }
@@ -143,8 +144,8 @@ function ConnectCard({ x, linkedin }: { x: boolean; linkedin: boolean }) {
       <div>
         <h2 className="text-xl">Connect X &amp; LinkedIn</h2>
         <p className="mt-1 text-sm text-muted">
-          {!x && !linkedin ? "Connect X so Reframe can learn from your posts, and LinkedIn so it can publish for you."
-            : !x ? "Connect X so Reframe can learn from your posts." : "Connect LinkedIn so Reframe can publish for you."}
+          {!x && !linkedin ? "Connect X so Reframe can find your best posts, and LinkedIn so it can publish for you."
+            : !x ? "Connect X so Reframe can find your best posts." : "Connect LinkedIn so Reframe can publish for you."}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

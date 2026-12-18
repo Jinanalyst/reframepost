@@ -1,12 +1,10 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {objectiveInfo, type Objective} from "@/lib/growth";
 import ObjectivePicker from "./ObjectivePicker";
 import HookLab from "./HookLab";
 import DraftLab from "./DraftLab";
-import VoicePanel, { type Suggestion } from "./VoicePanel";
 import Review from "./Review";
-import { removed, readVoice, type SavedVoice } from "@/lib/voice";
 import { useRouter } from "next/navigation";
 
 import { FORMATS as FORMAT_IDS, FORMAT_LABELS, type Format } from "@/lib/ai/formats";
@@ -52,10 +50,11 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ savedVoice, voiceDna = null, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, initialObjective, business }: {
-  savedVoice: SavedVoice; accountId:string;
-  /** Voice DNA summary when learned (lib/voice-dna). */
-  voiceDna?: { posts: number; source: string } | null;
+export default function Reframer({ voice = null, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, initialTweet, initialObjective, business }: {
+  /** Voice DNA in plain words ("You sound direct."), once learned. */
+  voice?: string | null;
+  /** A tweet to reframe right away (from "Write the LinkedIn version" on Today). */
+  initialTweet?: TopTweet;
   /** From the Business Profile: the objective its main goal maps to. */
   business?: { fromGoal: Objective | null } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
@@ -66,31 +65,9 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   initialObjective?: Objective;
 }) {
   const [fallback,setFallback]=useState<Format[]>([]);
-  const [suggestion,suggest]=useState<Suggestion|null>(null);
-  const seen=useRef(new Set<Format>());
   const baseline=useRef<Out|null>(null);
   const typed=useRef(new Set<Format>()); // formats the user edited by hand: Voice DNA learns only from those
-  function finishEdit(){
-    setEditing(!editing);
-    if(!editing || !baseline.current || !text.trim() || seen.current.has(tab)) return;
-    const original=baseline.current[tab];
-    const kinds:Suggestion[]=removed(original,text);
-    if(text.length<original.length*0.7) kinds.push("short");
-    if(!kinds.length) return;
-    seen.current.add(tab);
-    const profile=readVoice(savedVoice).profile;
-    for(const k of kinds){
-      if(k==="short"?profile.length==="short":profile[k]) continue;
-      try {
-        const key="rf-edit:"+accountId+":"+k;
-        if(localStorage.getItem(key)==="1"){
-          localStorage.removeItem(key);
-          suggest(k);break;
-        }
-        localStorage.setItem(key,"1");
-      } catch { /* Storage is optional. */ }
-    }
-  }
+  const finishEdit=()=>setEditing(!editing);
   const router = useRouter();
   const uid = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -140,7 +117,7 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
     const j = await r.json().catch(() => ({}));
     setBusy(""); setPending(null);
     if (!r.ok) return setMsg({ t: j.error || "Server error. Please try again." });
-    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; seen.current.clear(); typed.current.clear(); setInVoice(!!j.voice); setFallback(j.fallback??[]); setUsed(j.objective??null); setVariation(v); setText(j.outputs[tab]);
+    setSrc({ text: j.source ?? source.text, tweetId: source.tweetId }); setOut(j.outputs); baseline.current=j.outputs; typed.current.clear(); setInVoice(!!j.voice); setFallback(j.fallback??[]); setUsed(j.objective??null); setVariation(v); setText(j.outputs[tab]);
     setExpanded(false); setEditing(false);
     if (source.tweetId) router.refresh(); // the tweet is now marked used
   }
@@ -153,6 +130,14 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
     replaceImages(fromPhotos(t.photos ?? [])); // the tweet's photos come along automatically
     gen(0, { text: t.text, tweetId: t.id });
   }
+  // Opened from Today with a tweet: reframe it right away, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialTweet || started.current) return;
+    started.current = true;
+    setSrcTab("top");
+    pickTweet(initialTweet, 0, "top");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function pick(k: Format) { if(editing) finishEdit(); setTab(k); setExpanded(false); if (out) setText(out[k]); }
 
   function addFiles(list: FileList | null) {
@@ -243,7 +228,10 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   return (
     <div className="mt-7 flex flex-wrap items-start gap-6">
       <ObjectivePicker value={objective} onChange={setObjective} fromGoal={business?.fromGoal ?? null}/>
-      <VoicePanel dna={voiceDna} saved={savedVoice} recent={recent.map(t=>t.text)} suggestion={suggestion} dismiss={()=>{suggest(null);router.refresh();}}/>
+      <p className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm">
+        {voice ? <><span className="text-muted">Written in your voice:</span> <b>{voice}</b> <a href="/app/voice" className="ml-1 font-semibold text-brand hover:underline">Voice DNA →</a></>
+          : <><span className="text-muted">Drafts use a neutral voice until Reframe reads your posts.</span> <a href="/onboarding?step=1" className="ml-1 font-semibold text-brand hover:underline">Learn my voice (1 min) →</a></>}
+      </p>
       {/* ---------- Source ---------- */}
       <section aria-label="Source" className="min-w-0 max-w-[520px] flex-[1_1_400px] rounded-2xl border border-line bg-white">
         <div role="tablist" aria-label="Source" className="flex gap-1 border-b border-line px-2">
@@ -367,7 +355,7 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
               {fallback.includes(tab) && <p className="mb-3 text-sm text-amber-900">This format failed the checks. Showing a draft from another format instead.</p>}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
-                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}{inVoice && <> · <a href="/app/settings?tab=voice" className="font-semibold text-brand hover:underline">in your voice</a></>}</div></div>
+                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}{inVoice && <> · <a href="/app/voice" className="font-semibold text-brand hover:underline">in your voice</a></>}</div></div>
                 <button type="button" onClick={finishEdit} aria-pressed={editing}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30">{editing ? "Done" : "Edit"}</button>
               </div>
@@ -420,7 +408,6 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full px-2 text-[13px] font-semibold text-ink hover:bg-[#F0F0EC] disabled:opacity-50">↻ Regenerate</button>
               </div>
               <Review source={src.text} text={text}/>
-              {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>
             <div id={`${uid}-view-panel-tools`} role="tabpanel" aria-labelledby={`${uid}-view-tools`} hidden={panel !== "tools"} className="px-5 pb-5">
               <p className="pt-4 text-sm text-muted">Checking the {FORMATS.find(([k]) => k === tab)![1]} version. Applied changes go straight into the post.</p>
