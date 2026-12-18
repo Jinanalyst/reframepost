@@ -213,7 +213,7 @@ REAL POSTS BY THIS AUTHOR (match this vocabulary, rhythm and tone; never copy th
 ${examples || "(none)"}
 
 VOICE RULES:
-- Follow LinkedIn's form (a short hook before "see more", then the story and what it means, using only what the source says, with readable line breaks), but the vocabulary, rhythm and tone must be the same as this author's X posts.
+- Follow LinkedIn's form (a short hook before "see more", then the story in the source's own order, using only what the source says and adding no lesson it doesn't draw, with readable line breaks), but the vocabulary, rhythm and tone must be the same as this author's X posts.
 - Never add expressions this author would not actually use. Prefer their signature phrases where they fit naturally; never force them in.
 - Sentence length: ${dna.sentence_length}. Formality: ${dna.formality}/5. Emoji: ${dna.formatting.emoji_frequency}. Capitalization: ${dna.formatting.capitalization}.
 - Things this author never does: ${dna.avoid.length ? dna.avoid.join("; ") : "(none listed)"}.

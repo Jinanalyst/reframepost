@@ -1,5 +1,6 @@
 import type { Format } from "../ai/formats"; // relative: drizzle-kit also loads this file
 import type { EditDiff, VoiceDna } from "../voice-dna/core";
+import type { ShapeCard } from "../references-core";
 import { mysqlTable, varchar, text, json, timestamp, datetime, int, double, boolean, date, char, primaryKey, index, uniqueIndex, customType } from "drizzle-orm/mysql-core";
 
 // New tables use DATETIME holding UTC (Drizzle writes/reads them as UTC strings), so no
@@ -193,6 +194,29 @@ export const voiceEdits = mysqlTable("voice_edits", {
   learnedAt: utc("learned_at"),
   createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [index("voice_edits_user_idx").on(t.userId, t.learnedAt, t.createdAt)]);
+
+/**
+ * Reference library (lib/references.ts): hand-picked posts whose STRUCTURE the writer may borrow.
+ * raw_text is shown only on the admin screen and used for the copy check; the writer gets `shape` only.
+ * embedding: Float32 little-endian vector of `message` (embed_model says which model made it).
+ */
+export const referencePosts = mysqlTable("reference_posts", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  ownerUserId: varchar("owner_user_id", { length: 36 }),
+  origin: varchar("origin", { length: 10 }).notNull().default("curated"), // curated | own
+  platform: varchar("platform", { length: 12 }).notNull().default("linkedin"),
+  message: varchar("message", { length: 500 }).notNull().default(""),
+  kind: varchar("kind", { length: 12 }).notNull().default("update"),
+  shape: json("shape_json").$type<ShapeCard>(),
+  embedding: mediumblob("embedding"),
+  embedModel: varchar("embed_model", { length: 40 }),
+  sourceUrl: varchar("source_url", { length: 500 }),
+  rawText: text("raw_text").notNull(),
+  metrics: json("metrics_json").$type<Record<string, number>>(),
+  status: varchar("status", { length: 10 }).notNull().default("pending"), // pending | approved | rejected
+  createdAt: utc("created_at").notNull().$defaultFn(() => new Date()),
+  updatedAt: utc("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [index("reference_posts_status_idx").on(t.status, t.origin)]);
 
 /** API call log per user per day (X reads, AI calls). */
 export const apiCalls = mysqlTable("api_calls", {

@@ -63,7 +63,7 @@ export const objectiveInfo: Record<(typeof objectives)[number], {
     meaning: "Reach new people who don't know you yet.",
     ending: "Ends on the takeaway. No sales ask.",
     link: false,
-    prompt: "Open with the most relatable, widely useful point for the target audience so it is easy to share. Keep it broad. Do not mention or promote the product.",
+    prompt: "Pick the part of the source the target audience has most likely lived through, and keep its specific details. Do not widen it into general advice. Do not mention or promote the product.",
     cta: null,
   },
   "Build Authority": {
@@ -84,7 +84,7 @@ export const objectiveInfo: Record<(typeof objectives)[number], {
     meaning: "Start conversations with people who could buy.",
     ending: "Ends inviting the right people to message you.",
     link: false,
-    prompt: "Name the target audience's problem early so the right readers recognize themselves, and show you understand it.",
+    prompt: "Mention the audience's problem at most once, only in versions where the source already touches it, using the source's own details. Never add a sentence describing who the product is for.",
     cta: "a short line inviting readers who have this problem to send a direct message",
   },
   "Promote Product": {

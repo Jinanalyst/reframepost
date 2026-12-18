@@ -52,9 +52,9 @@ Return ONLY JSON in exactly this shape:
 - recommended_tweet: the author's WHOLE draft rewritten as one ready-to-post tweet, max 280 characters.
   Rewrite their draft only: keep their idea, their voice and their language (a Korean draft gets a Korean tweet).
   Never invent numbers, results, names or experiences that are not in the draft.
-  Strong first line, one idea, short lines (use line breaks). No hashtags and no emoji unless the draft has them. No AI cliches ("Here's the thing", "game-changer", "unlock", "dive in", "In today's world").
+  Lead with the most specific fact in the draft. Keep full sentences. Break lines only between separate ideas, never to split one sentence into fragments. No hashtags and no emoji unless the draft has them. No AI cliches ("Here's the thing", "game-changer", "unlock", "dive in", "In today's world").
   If the draft is already strong, change as little as possible.
-Tone: short, punchy, plain. Never use the words "viral" or "virality". Plain text only inside strings.`;
+Tone: plain, like the author talking to a peer. Never use the words "viral" or "virality". Plain text only inside strings.`;
 
 const BANNED = /viral/i;
 const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/u;

@@ -81,3 +81,21 @@ test("slopPrompt lists every block rule and the habits", () => {
   for (const r of SLOP_PHRASES) assert.ok(p.includes(r.label), r.label);
   assert.match(p, /one sentence per line/);
 });
+
+test("contrast pairs, dash swaps, lesson lines and assistant words are caught", () => {
+  const block: [string, string][] = [
+    ["This isn't a pricing problem. It's a trust problem.", "This isn't X. It's Y."],
+    ["Growth isn't about traffic. It's about retention.", "X isn't about Y. It's about Z."],
+    ["That's the real lesson.", "That's the real lesson"],
+    ["We need a robust process.", "Robust"],
+    ["It helps teams streamline reviews.", "Streamline"],
+  ];
+  for (const [text, label] of block) assert.ok(blockHits(text).includes(label), `${label} in ${JSON.stringify(text)}`);
+  assert.ok(labels("Ship small, not perfect.").includes("X, not Y"));
+  assert.ok(labels("Not luck. Practice.").includes("Not X. Y."));
+  assert.ok(blockHits("We spent 3 weeks – then quit – and restarted.").includes("em dash (—) overuse"));
+  assert.ok(blockHits("We spent 3 weeks - then quit - and restarted.").includes("em dash (—) overuse"));
+  assert.ok(!/ – | - /.test(scrubSlop("We spent 3 weeks – then quit – and restarted.")));
+  // Plain writing stays clean.
+  assert.deepEqual(blockHits("This is the point where we stopped. It isn't done yet. We still need tests."), []);
+});

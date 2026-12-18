@@ -62,6 +62,17 @@ export const SLOP_PHRASES: SlopRule[] = [
   { label: "Pivotal / paramount / transformative", re: /\b(?:pivotal|paramount|transformative)\b/i, level: "block" },
   // "It's not just X, it's Y" and its two-sentence cousin
   { label: "It's not just X, it's Y", re: r(`\\bit${a}?s not (?:just|only|merely|about) [^.\\n]{1,80}?(?:[,;—–-]|\\.\\s+)\\s*it${a}?s\\b`), level: "block" },
+  // Contrast-pair framing: "This isn't X. It's Y." / "X isn't about Y. It's about Z." / "Not X. Y."
+  { label: "This isn't X. It's Y.", re: r(`\\b(?:this|that|it)(?: is|${a}s) not [^.\\n]{1,60}\\.\\s+(?:it|this|that)${a}?s\\b|\\b(?:this|that|it) isn${a}?t [^.\\n]{1,60}\\.\\s+(?:it|this|that)${a}?s\\b`), level: "block" },
+  { label: "X isn't about Y. It's about Z.", re: r(`\\b(?:isn${a}?t|is not|wasn${a}?t|was not) (?:really |just |only )?about [^.\\n]{1,60}[.,;]\\s+(?:it|this|that)(?:${a}s| is| was) (?:really |all )?about\\b`), level: "block" },
+  { label: "Not X. Y.", re: /(?:^|\n|[.!?]\s+)Not (?:a |an |the )?[^.\n]{1,30}\.\s+(?:A |An |The )?[^.\n]{1,30}\.(?=\s|$)/, level: "warn" },
+  { label: "That's the real lesson", re: r(`\\b(?:that|this)${a}?s? (?:is )?the (?:real |whole |actual )?(?:lesson|secret|takeaway)\\b[.!]?`), level: "block" },
+  // Assistant-register words
+  { label: "Crucial", re: /\bcrucial(?:ly)?\b/i, level: "block", fix: "important" },
+  { label: "Robust", re: /\brobust\b/i, level: "block", fix: "solid" },
+  { label: "Streamline", re: /\bstreamlin(?:e|es|ed|ing)\b/i, level: "block", fix: "simplify" },
+  { label: "Empower", re: /\bempower(?:s|ed|ing|ment)?\b/i, level: "block" },
+  { label: "Foster", re: /\bfoster(?:s|ed|ing)?\b/i, level: "block", fix: "build" },
   // Engagement bait
   { label: "Agree? 👇", re: /(?:^|\n)[ \t]*(?:agree|agree or disagree)\s*\?\s*(?:👇|⬇️|👇🏻|👇🏼|👇🏽|👇🏾|👇🏿)?[ \t]*(?=\n|$)/i, level: "block", fix: "" },
   { label: "Thoughts?", re: /(?:^|\n)[ \t]*(?:your |any )?thoughts\s*\?\s*(?:👇|⬇️)?[ \t]*(?=\n|$)/i, level: "block", fix: "" },
@@ -81,11 +92,14 @@ export const SLOP_PHRASES: SlopRule[] = [
   { label: "At the end of the day", re: /\bat the end of the day\b/i, level: "warn" },
   { label: "In conclusion / ultimately", re: /(?:^|\n|[.!]\s)(?:in conclusion|ultimately|in summary|the bottom line(?: is)?)[,:]/i, level: "warn" },
   { label: "Unpopular opinion / hot take", re: /\b(?:unpopular opinion|hot take)\s*:/i, level: "warn" },
+  { label: "X, not Y", re: /\b\w+(?: \w+){0,3}, not (?:a |an |the )?\w+(?: \w+){0,3}[.!]/i, level: "warn" },
   { label: "The lesson / takeaway line", re: /(?:^|\n)[ \t]*(?:the )?(?:lesson|takeaway|moral)(?: here)?(?: is)?\s*[:?]/i, level: "warn" },
 ];
 
 /** More em dashes than this in one post counts as overuse. */
 export const MAX_EM_DASHES = 1;
+/** A dash used as punctuation: em dash, or an en dash / hyphen with spaces around it (models swap these in to dodge the em-dash check). */
+const DASH = /\s*—\s*|[ \t]+[–-][ \t]+/;
 /** This many lines or more that start with an emoji counts as "an emoji bullet on every line". */
 export const MAX_EMOJI_BULLETS = 2;
 
@@ -113,8 +127,8 @@ export function staccato(text: string): boolean {
 export function findSlop(text: string, source = ""): SlopHit[] {
   const hits: SlopHit[] = [];
   for (const rule of SLOP_PHRASES) if (rule.re.test(text) && !rule.re.test(source)) hits.push({ label: rule.label, level: rule.level });
-  const dashes = count(text, /—/);
-  if (dashes > MAX_EM_DASHES && dashes > count(source, /—/)) hits.push({ label: "em dash (—) overuse", level: "block" });
+  const dashes = count(text, DASH);
+  if (dashes > MAX_EM_DASHES && dashes > count(source, DASH)) hits.push({ label: "em dash (—) overuse", level: "block" });
   if (text.split("\n").filter((l) => EMOJI_START.test(l)).length >= MAX_EMOJI_BULLETS) hits.push({ label: "emoji bullets", level: "block" });
   if (staccato(text) && !staccato(source)) hits.push({ label: "one sentence per line throughout", level: "warn" });
   if (count(text, INTENSIFIERS) >= 3 && count(text, INTENSIFIERS) > count(source, INTENSIFIERS)) hits.push({ label: "stacked intensifiers (really, truly…)", level: "warn" });
@@ -145,7 +159,7 @@ export function scrubSlop(text: string, source = ""): string {
       return m.startsWith("\n") ? "\n" : "";
     });
   }
-  if (count(t, /—/) > MAX_EM_DASHES && count(t, /—/) > count(source, /—/)) t = t.replace(/\s*—\s*/g, ", ");
+  if (count(t, DASH) > MAX_EM_DASHES && count(t, DASH) > count(source, DASH)) t = t.replace(global(DASH), ", ").replace(/\s*—\s*/g, ", ");
   if (t.split("\n").filter((l) => EMOJI_START.test(l)).length >= MAX_EMOJI_BULLETS)
     t = t.split("\n").map((l) => l.replace(new RegExp(`${EMOJI_START.source}\\uFE0F?\\s*`, "u"), "• ")).join("\n");
   // Capitalise a sentence start that lost its first words.
