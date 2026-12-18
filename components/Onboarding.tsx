@@ -134,7 +134,7 @@ export default function Onboarding({ initialStep, linkedinConnected, xConnected,
             )}
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-            <a href="/app/settings?tab=voice" className="text-sm font-semibold text-muted hover:text-ink">See or edit your Voice DNA</a>
+            <a href="/app/voice" className="text-sm font-semibold text-muted hover:text-ink">See or edit your Voice DNA</a>
             <button type="button" className="btn btn-dark btn-lg" onClick={() => setStep(linkedinConnected ? 3 : 2)}>
               {linkedinConnected ? "Next: pick your posting slots →" : "Next: connect LinkedIn and schedule →"}
             </button>

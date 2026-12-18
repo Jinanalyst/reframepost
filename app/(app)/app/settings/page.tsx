@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { hasAccess, isAdmin, requireUser, type User } from "@/lib/session";
 import { db, schema } from "@/lib/db";
@@ -6,17 +7,15 @@ import { profileOf } from "@/lib/growth-db";
 import { linkedinStatus } from "@/lib/linkedin";
 import { linkedinError } from "@/lib/linkedin-errors";
 import { growthReport } from "@/lib/growth-report";
-import { getHistory, getProfile, pendingEdits } from "@/lib/voice-dna/server";
 import ProfileSteps from "@/components/growth/ProfileSteps";
 import LinkEditor from "@/components/growth/LinkEditor";
 import { unpackDestination } from "@/lib/growth";
 import Links from "@/components/growth/Links";
-import VoiceSettings from "@/components/voice/VoiceSettings";
 import Toast from "@/components/Toast";
 
 export const metadata = { title: "Settings — Reframe" };
 
-const TABS = [["accounts", "Accounts"], ["profile", "Business Profile"], ["voice", "Voice DNA"], ["tracking", "Website tracking"], ["billing", "Billing & usage"]] as const;
+const TABS = [["accounts", "Accounts"], ["profile", "Business Profile"], ["tracking", "Website tracking"], ["billing", "Billing & usage"]] as const;
 type Tab = (typeof TABS)[number][0];
 type Params = { q?: string; tab?: string; connected?: string; error?: string; reason?: string };
 
@@ -24,6 +23,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const u = await requireUser();
   const paid = hasAccess(u);
   const sp = await searchParams;
+  if (sp.tab === "voice") redirect("/app/voice"); // Voice DNA has its own page now
   const tab: Tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as Tab) : "accounts";
   // The free plan keeps its Business Profile; the other tabs need lifetime access.
   const locked = !paid && tab !== "profile";
@@ -41,14 +41,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {locked ? (
           <div className="card p-8">
             <h2 className="text-xl">Lifetime access</h2>
-            <p className="mt-2 text-muted">Connecting accounts, Voice DNA, website tracking and billing come with lifetime access. Your Business Profile works on the free plan.</p>
+            <p className="mt-2 text-muted">Connecting accounts, website tracking and billing come with lifetime access. Your Business Profile works on the free plan.</p>
             <Link className="btn btn-blue mt-4" href="/paywall">See lifetime access →</Link>
           </div>
         ) : (
           <>
             {tab === "accounts" && <Accounts user={u} sp={sp} />}
             {tab === "profile" && <Profile userId={u.id} />}
-            {tab === "voice" && <Voice user={u} />}
             {tab === "tracking" && <Tracking query={sp.q || ""} userId={u.id} />}
             {tab === "billing" && <Billing user={u} />}
           </>
@@ -98,27 +97,6 @@ async function Accounts({ user: u, sp }: { user: User; sp: Params }) {
 async function Profile({ userId }: { userId: string }) {
   const p = (await profileOf(userId))?.profile;
   return <ProfileSteps initial={p} />;
-}
-
-async function Voice({ user: u }: { user: User }) {
-  const tz = u.timezone || "UTC";
-  const [prof, history, pending, x] = await Promise.all([
-    getProfile(u.id), getHistory(u.id), pendingEdits(u.id),
-    db.select({ username: schema.xAccounts.username }).from(schema.xAccounts).where(eq(schema.xAccounts.userId, u.id)).limit(1).then((r) => r[0]),
-  ]);
-  const fmt = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
-  return (
-    <>
-      <p className="text-muted">How you write, learned from your posts. Every LinkedIn version is written with it. Edit anything that&apos;s off.</p>
-      <VoiceSettings
-        profile={prof?.profile ?? null}
-        meta={prof ? { source: prof.source, posts: prof.postsAnalyzed, analyzedAt: fmt(prof.analyzedAt) } : null}
-        history={history.map((h) => ({ id: h.id, reason: h.reason, summary: h.summary, at: fmt(h.createdAt), canRevert: !!h.beforeProfile && !h.revertedAt, reverted: !!h.revertedAt }))}
-        pendingEdits={pending}
-        xUsername={x?.username ?? null}
-      />
-    </>
-  );
 }
 
 async function Tracking({ userId, query }: { userId: string; query: string }) {

@@ -167,7 +167,7 @@ export default function Studio({ tz, voice, website, destinations, scoreContext 
                     <button onClick={scoreHook} disabled={busy === "hook" || !text.trim()} className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink hover:border-ink/30" title={hook?.tip}>
                       {busy === "hook" ? "Scoring…" : hook ? `Hook score ${hook.score}/100${hookStale ? " · re-check" : ""}` : "Check hook score"}
                     </button>
-                    <Link href="/app/settings?tab=voice" className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink">Voice DNA: {voice ? "on" : "add samples"}</Link>
+                    <Link href="/app/voice" className="chip min-h-[32px] border border-line bg-[#F4F4F0] text-ink">Voice DNA: {voice ? "on" : "add samples"}</Link>
                   </div>
                 </div>
                 {hook && <p className="mt-2 text-xs text-muted">{hook.verdict} {hook.tip}</p>}

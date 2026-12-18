@@ -10,6 +10,7 @@ type Item = { href: string; label: string; badge?: number; badgeLabel?: string }
 export const NAV: Item[] = [
   { href: "/app", label: "Today" },
   { href: "/app/create", label: "Create" },
+  { href: "/app/voice", label: "Voice DNA" },
   { href: "/app/schedule", label: "Schedule" },
   { href: "/app/results", label: "Results" },
   { href: "/app/settings", label: "Settings" },
