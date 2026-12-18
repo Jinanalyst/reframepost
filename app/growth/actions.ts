@@ -31,7 +31,7 @@ export async function save(form: FormData) {
     .insert(profiles)
     .values({ userId, profile, completed: [], started: new Date() })
     .onDuplicateKeyUpdate({ set: { profile } });
-  revalidatePath("/growth");
+  revalidatePath("/app", "layout");
   return { error: "" };
 }
 export async function complete(form: FormData) {
@@ -51,7 +51,7 @@ export async function complete(form: FormData) {
       .set({ completed })
       .where(eq(profiles.userId, userId));
   });
-  revalidatePath("/growth");
+  revalidatePath("/app", "layout");
 }
 export async function makeLink(title: string, url: string, campaign: string) {
   const userId = await account(true);
@@ -103,11 +103,11 @@ export async function record(form: FormData) {
     amount,
     at: new Date(),
   });
-  revalidatePath("/growth");
+  revalidatePath("/app", "layout");
 }
 export async function undo(form: FormData) {
   const userId = await account(true);
   const id = z.uuid().parse(form.get("id"));
   await db.delete(facts).where(and(eq(facts.userId, userId), eq(facts.id, id)));
-  revalidatePath("/growth");
+  revalidatePath("/app", "layout");
 }

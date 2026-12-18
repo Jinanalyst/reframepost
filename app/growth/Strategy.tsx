@@ -6,8 +6,7 @@ import { topTweets, recentTweets } from "@/lib/x";
 import { aiConfigured, generate } from "@/lib/ai/provider";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import Draft from "./Draft";
-import PerformanceLearning from "@/components/analytics/PerformanceLearning";
+import Link from "next/link";
 import { learningLabels, type Lesson } from "@/lib/analytics/learning";
 
 type PlanningContext = { plan: Idea[]; performance: unknown; lesson: Lesson | null };
@@ -79,6 +78,7 @@ export default async function Strategy({
   paid,
   performance,
   lesson,
+  limit = 3,
 }: {
   id: string;
   p: Profile;
@@ -86,6 +86,7 @@ export default async function Strategy({
   paid: boolean;
   performance: unknown;
   lesson: Lesson | null;
+  limit?: number;
 }) {
   const period = week() + Number(next);
   const top = paid ? await topTweets(id, 7) : [];
@@ -98,47 +99,27 @@ export default async function Strategy({
   const ai = await weekly(id, p, period, { plan, performance, lesson: next ? lesson : null } satisfies PlanningContext, paid);
   return (
     <>
-      {paid && <PerformanceLearning lesson={lesson} days={90} />}
-      <p className="text-muted">
-        {next ? "Next week" : "This week"} ·{" "}
+      <p className="text-sm text-muted">
         {ai ? "AI recommendations" : "Profile-based templates"} ·{" "}
-        {tweets.length
-          ? "Based on saved X posts"
-          : "No usable X posts. Add your own examples."}
+        {tweets.length ? "Based on your saved X posts" : "No usable X posts yet. Add your own examples in Create."}
       </p>
-      {plan.map((base, i) => {
-        const [topic, hook, reason] = ai?.[i].split("|") ?? [
-          base.topic,
-          base.hook,
-          base.reason,
-        ];
-        const idea: Idea = { ...base, topic, hook, reason };
-        return (
-          <article className="card grid gap-4 p-6" key={i}>
-            <div className="eyebrow">
-              {i === 0 && !next ? "Start here · " : ""}Post {i + 1} / {plan.length} · {base.type}
-            </div>
-            <h2 className="text-2xl">{topic}</h2>
-            {i === 0 && next && ai && lesson && <p className="text-sm text-muted">Planning signal: {learningLabels[lesson.metric].toLowerCase()} from your tracked content. Treat the idea as a test.</p>}
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              {Object.entries({
-                "Target audience": base.audience,
-                "Content objective": base.objective,
-                "Recommended format": base.format,
-                "Suggested CTA": base.cta,
-                "Suggested hook": hook,
-                "Why this topic": reason,
-              }).map(([k, v]) => (
-                <div key={k}>
-                  <dt className="font-semibold">{k}</dt>
-                  <dd className="text-muted">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <Draft id={id} idea={idea} paid={paid} />
-          </article>
-        );
-      })}
+      <div className="grid gap-3 lg:grid-cols-3">
+        {plan.slice(0, limit).map((base, i) => {
+          const [topic, hook, reason] = ai?.[i].split("|") ?? [base.topic, base.hook, base.reason];
+          const idea: Idea = { ...base, topic, hook, reason };
+          const create = "/app/create?" + new URLSearchParams({ idea: (idea.hook + "\n" + idea.source).slice(0, 1000), objective: idea.objective });
+          return (
+            <article className="card flex flex-col gap-3 p-5" key={i}>
+              <div className="eyebrow">Post {i + 1} · {idea.type} · {idea.format}</div>
+              <h3 className="text-lg leading-snug">{topic}</h3>
+              {i === 0 && next && ai && lesson && <p className="text-xs text-muted">Planning signal: {learningLabels[lesson.metric].toLowerCase()} from your tracked content. Treat the idea as a test.</p>}
+              <p className="text-sm"><span className="font-semibold">Hook:</span> <span className="text-muted">{hook}</span></p>
+              <p className="text-sm text-muted">{reason}</p>
+              <Link className="btn btn-blue mt-auto self-start" href={create}>Generate Post →</Link>
+            </article>
+          );
+        })}
+      </div>
     </>
   );
 }
