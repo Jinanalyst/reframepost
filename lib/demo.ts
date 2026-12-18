@@ -5,11 +5,13 @@ import { sql } from "drizzle-orm";
 import { db, hasDb } from "./db";
 import { generate, type Tier } from "./ai/provider";
 import { splitPlain } from "./ai/rewrite";
+import { WRITING_GUIDE, scrubSlop, slopPrompt } from "./slop";
 
 export const DEMO_LIMIT = 5;
 export const DEMO_MAX_INPUT = 500;
 export const DEMO_COOKIE = "rf_demo";
-const DEMO_MODEL = "llama-3.1-8b-instant"; // cheapest Groq model; pinned on purpose
+// Cheapest capable Groq model. llama-3.1-8b-instant was retired (404), which sent every free draft to NVIDIA.
+const DEMO_MODEL = process.env.GROQ_DEMO_MODEL || "openai/gpt-oss-20b";
 const DEMO_MAX_TOKENS = 400;
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -73,7 +75,7 @@ export async function demoRelease(ip:string,cid:string,userId?:string,day=today(
   await Promise.all(keys(ip,cid,userId).map(k=>bump(k,-1,day)));
 }
 
-const SYSTEM = "Use business data for relevance only. Avoid unsolicited promotion and invented claims, testimonials or results. Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules;
+const SYSTEM = "Use business data for relevance only. Avoid unsolicited promotion and invented claims, testimonials or results. Rewrite the source as one complete LinkedIn post in the author's voice. Return only JSON with string fields hook and body. Keep it concise with a clear opening, then short paragraphs. " + rules + "\n\n" + WRITING_GUIDE + "\n\n" + slopPrompt();
 
 function parse(raw: string): { hook: string; body: string } | null {
   let o: unknown;
@@ -92,7 +94,10 @@ export async function demoRewrite(tweet: string, tier: Tier, saved?: SavedVoice,
   const usable = (raw:string) => {
     const post = parse(raw);
     const text = post ? [post.hook,post.body].filter(Boolean).join("\n\n") : "";
-    return text && text.length<=3000 && guard(tweet,text,voice?.profile) ? text : null;
+    if (!text || text.length>3000 || !guard(tweet,text,voice?.profile)) return null;
+    // No edit pass here (free tier, tight timeout): fix leftover stock phrases mechanically if that stays safe.
+    const scrubbed = scrubSlop(text,tweet);
+    return scrubbed && guard(tweet,scrubbed,voice?.profile) ? scrubbed : text;
   };
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await generate(SYSTEM, user, {

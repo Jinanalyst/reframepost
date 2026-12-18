@@ -6,7 +6,9 @@ import Groq from "groq-sdk";
 // Only Groq uses the demo model override. maxTokens is the task output budget.
 // `opts.temperature` is used by the LinkedIn rewrite (lower = sticks closer to the tweet's facts).
 export type Tier = "free" | "paid";
-type Opts = { tier?: Tier; accept?: (text: string) => boolean; model?: string; maxTokens?: number; temperature?: number };
+type Effort = "low" | "medium" | "high";
+// `claudeModel` / `effort` let one task (the LinkedIn rewrite, the edit pass) differ from the ANTHROPIC_* defaults.
+type Opts = { tier?: Tier; accept?: (text: string) => boolean; model?: string; maxTokens?: number; temperature?: number; claudeModel?: string; effort?: Effort };
 
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const NVIDIA_TIMEOUT_MS = 45_000;
@@ -15,6 +17,8 @@ const NVIDIA_REASONING_ROOM = 2048;
 const NVIDIA_DEFAULT_MAX = 4096;
 
 const CLAUDE_TIMEOUT_MS = 60_000;
+// Adaptive thinking tokens count toward max_tokens: more effort, more room on top of the answer.
+const THINKING_ROOM: Record<Effort, number> = { low: 1024, medium: 4096, high: 8192 };
 
 
 async function nvidia(system: string, user: string, opts: Opts): Promise<string> {
@@ -45,9 +49,12 @@ async function nvidia(system: string, user: string, opts: Opts): Promise<string>
 
 async function groq(system: string, user: string, opts: Opts): Promise<string> {
   const client = new Groq({ apiKey: process.env.GROQ_API_KEY, ...(opts.tier==="free" ? { maxRetries:0, timeout:12000 } : {}) });
+  const model = opts.model || process.env.GROQ_MODEL || "openai/gpt-oss-120b";
   const res = await client.chat.completions.create({
-    model: opts.model || process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+    model,
     temperature: opts.temperature ?? 0.7,
+    // gpt-oss reasons first and those tokens count toward max_tokens: keep it short so small budgets still get an answer.
+    ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" as const } : {}),
     ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
     response_format: { type: "json_object" },
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
@@ -60,11 +67,11 @@ async function groq(system: string, user: string, opts: Opts): Promise<string> {
 // Prompts request JSON directly and parsers extract the object from the answer.
 async function claude(system: string, user: string, opts: Opts): Promise<string> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: CLAUDE_TIMEOUT_MS, maxRetries: 0 });
+  const effort: Effort = opts.effort || (process.env.ANTHROPIC_EFFORT as Effort) || "low";
   const res = await client.messages.create({
-    model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
-    // Include headroom for adaptive thinking, especially for the 400-token demo.
-    max_tokens: (opts.maxTokens ?? 4096) + 1024,
-    output_config: { effort: (process.env.ANTHROPIC_EFFORT as "low" | "medium" | "high") || "low" },
+    model: opts.claudeModel || process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+    max_tokens: (opts.maxTokens ?? 4096) + THINKING_ROOM[effort],
+    output_config: { effort },
     system,
     messages: [{ role: "user", content: user }],
   });

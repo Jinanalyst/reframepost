@@ -1,6 +1,6 @@
 // Voice DNA: pure logic (types, validation, banned-phrase checks, edit diffs, post selection).
 // No server or "@/" imports: used by client components, server code and `node --test`.
-import { BANNED_PHRASES, MAX_EMOJI_BULLETS, MAX_EM_DASHES } from "./banned.ts";
+import { blockHits, scrubSlop, slopPrompt } from "../slop.ts";
 import { analyze, type Profile as SimpleProfile } from "../voice.ts";
 
 export type SentenceLength = "short" | "medium" | "long" | "mixed";
@@ -141,37 +141,13 @@ export function realSamples(samples: string[], sources: string[], want = 5): str
 }
 
 // ---------- banned phrases ----------
+// The list and the checks live in lib/slop.ts; these names stay for existing callers.
 
-const EMOJI_START = /^[ \t]*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F51F}\u{0023}-\u{0039}]\u{FE0F}?\u{20E3})/u;
-const global = (re: RegExp) => new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
-
-/** Labels of every banned pattern in `text`. A phrase the source tweet itself uses is the author's own words: allowed. */
-export function findBanned(text: string, source = ""): string[] {
-  const hits: string[] = [];
-  for (const r of BANNED_PHRASES) if (r.re.test(text) && !r.re.test(source)) hits.push(r.label);
-  const dashes = (text.match(/—/g) ?? []).length;
-  if (dashes > MAX_EM_DASHES && dashes > (source.match(/—/g) ?? []).length) hits.push("em dash (—) overuse");
-  const emojiLines = text.split("\n").filter((l) => EMOJI_START.test(l)).length;
-  if (emojiLines >= MAX_EMOJI_BULLETS) hits.push("emoji bullets");
-  return hits;
-}
+/** Labels of every banned ("block") pattern in `text`. A phrase the source tweet itself uses is the author's own words: allowed. */
+export const findBanned = (text: string, source = ""): string[] => blockHits(text, source);
 
 /** Last-resort mechanical fix after the regeneration still used banned patterns. */
-export function scrubBanned(text: string, source = ""): string {
-  let t = text;
-  for (const r of BANNED_PHRASES) {
-    if (r.fix === undefined || r.re.test(source)) continue;
-    t = t.replace(global(r.re), (m) => {
-      if (r.fix) return /^[A-Z]/.test(m.trim()) ? r.fix[0].toUpperCase() + r.fix.slice(1) : r.fix;
-      return m.startsWith("\n") ? "\n" : "";
-    });
-  }
-  if ((t.match(/—/g) ?? []).length > MAX_EM_DASHES) t = t.replace(/\s*—\s*/g, ", ");
-  if (t.split("\n").filter((l) => EMOJI_START.test(l)).length >= MAX_EMOJI_BULLETS)
-    t = t.split("\n").map((l) => l.replace(new RegExp(`${EMOJI_START.source}\\uFE0F?\\s*`, "u"), "• ")).join("\n");
-  // Capitalise a sentence start that lost its first words.
-  return t.replace(/(^|\n)([ \t]*)([a-z])/g, (_m, a, b, c) => a + b + c.toUpperCase()).replace(/\n{3,}/g, "\n\n").replace(/[ \t]+\n/g, "\n").trim();
-}
+export const scrubBanned = (text: string, source = ""): string => scrubSlop(text, source);
 
 // ---------- edits ----------
 
@@ -240,14 +216,12 @@ VOICE RULES:
 - Follow LinkedIn's form (a short hook before "see more", then the story and what it means, using only what the source says, with readable line breaks), but the vocabulary, rhythm and tone must be the same as this author's X posts.
 - Never add expressions this author would not actually use. Prefer their signature phrases where they fit naturally; never force them in.
 - Sentence length: ${dna.sentence_length}. Formality: ${dna.formality}/5. Emoji: ${dna.formatting.emoji_frequency}. Capitalization: ${dna.formatting.capitalization}.
-- Things this author never does: ${dna.avoid.length ? dna.avoid.join("; ") : "(none listed)"}.`;
+- Things this author never does: ${dna.avoid.length ? dna.avoid.join("; ") : "(none listed)"}.
+- When LinkedIn habits and this author's voice disagree (line breaks, hooks, closings, emoji, length), follow the author.`;
 }
 
 export function bannedPrompt(): string {
-  return `BANNED (these make a post read like AI wrote it; never use them):
-${BANNED_PHRASES.map((r) => `- "${r.label}"`).join("\n")}
-- More than ${MAX_EM_DASHES} em dash (—) in a post: use a period or comma instead.
-- An emoji at the start of every line or bullet.`;
+  return slopPrompt();
 }
 
 // ---------- bridge to the simple voice settings (lib/voice.ts) ----------

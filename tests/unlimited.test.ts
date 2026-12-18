@@ -27,6 +27,8 @@ test("Lifetime AI tools work beyond 50 requests and never consume anonymous allo
     "@/lib/ai/rewrite":{rewrite:async()=>({outputs:{story:"Test draft"}})},
     "@/lib/content":{angles:["Direct"],contentScore:()=>({metrics:[]}),parseOptions:()=>[{angle:"Improved"}]},
     "@/lib/voice":{readVoice:()=>({}),rules:""},
+    "@/lib/slop":{WRITING_GUIDE:"",slopPrompt:()=>""},
+    "@/lib/ai/polish":{polish:async()=>new Map()},
     "@/lib/x":{stripLinks:(s:string)=>s},
     "@/lib/voice-dna/server":{getProfile:async()=>undefined},
     "@/lib/calls":{logCall:async()=>{}},
@@ -55,7 +57,7 @@ test("free drafts allow five successes per UTC day, release failures and isolate
   let file="{}";
   const memory={
     fs:{promises:{readFile:async()=>file,writeFile:async(_:string,value:string)=>{file=value;},mkdir:async()=>{}}},
-    "./db":{hasDb:()=>false},"./voice":{},"./ai/provider":{},"./ai/rewrite":{},
+    "./db":{hasDb:()=>false},"./voice":{},"./ai/provider":{},"./ai/rewrite":{},"./slop":{WRITING_GUIDE:"",slopPrompt:()=>""},
   };
   const code=readFileSync(new URL("../lib/demo.ts",import.meta.url),"utf8");
   const js=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;

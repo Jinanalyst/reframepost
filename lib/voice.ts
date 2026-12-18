@@ -1,3 +1,4 @@
+import { stockPhrases } from "./slop.ts";
 export type Profile = {
   tone: "direct" | "conversational" | "reflective";
   length: "short" | "mixed" | "long";
@@ -41,7 +42,7 @@ export function removed(before:string, after:string): Choice[] {
   return (Object.keys(rules) as Choice[]).filter(k=>rules[k].test(before) && !rules[k].test(after));
 }
 
-const filler = /(?:\b(?:thrilled to (?:share|announce)|excited to announce|in today['’]s fast.paced world|game[ -]changer|leap of faith|the journey is just beginning|unlock your potential|let that sink in|here['’]s the kicker|the truth is|agree or disagree|thoughts(?=\?)|drop a comment|comment below)\b|여러분의 생각은|댓글로 알려|놀라운 여정|새로운 여정의 시작|기쁜 소식을 전)/gi;
+// Stock phrases come from the shared slop list (lib/slop.ts); a phrase the source itself uses is allowed.
 function amounts(s:string) {
   const clean = s.replace(/^\s*\d+[.)]\s+/gm,"");
   const words:Record<string,string> = {two:"2",three:"3",four:"4",five:"5",six:"6",seven:"7",eight:"8",nine:"9",ten:"10",eleven:"11",twelve:"12",twenty:"20",thirty:"30",fifty:"50",hundred:"100"};
@@ -55,7 +56,7 @@ function difference(a:string[],b:string[]) {
 export function review(source:string, draft:string) {
   const a=amounts(source), b=amounts(draft);
   const added=difference(b,a), missing=difference(a,b);
-  const phrases=Array.from(new Set(draft.match(filler) ?? []));
+  const phrases=stockPhrases(draft,source);
   const claims = /\b(?:I|we) (?:used to|hired|raised|lost|earned|interviewed|quit|sold|doubled|tripled|spent|won|failed|discovered|realized|never imagined)\b|투자를 유치|퇴사했|매출이 두 배|인터뷰했/gi;
   const newClaims=(draft.match(claims)??[]).filter(c=>!source.toLowerCase().includes(c.toLowerCase()));
   const flags = [
