@@ -3,8 +3,9 @@ import { useState } from "react";
 import HookLab from "./HookLab";
 import Review from "./Review";
 
-export default function DraftLab() {
-  const [draft, setDraft] = useState("");
+/** Paste any draft to score and improve it. `initial` pre-fills it; `compact` stacks the two panels (used inside Create). */
+export default function DraftLab({ initial = "", compact = false }: { initial?: string; compact?: boolean } = {}) {
+  const [draft, setDraft] = useState(initial);
   const [original, setOriginal] = useState("");
   const [message, setMessage] = useState("");
   const [session, setSession] = useState(0);
@@ -21,7 +22,7 @@ export default function DraftLab() {
   }
 
   return (
-    <div className="mt-7 grid items-start gap-6 lg:grid-cols-2">
+    <div className={compact ? "mt-4 grid items-start gap-4" : "mt-7 grid items-start gap-6 lg:grid-cols-2"}>
       <section className="card min-w-0 p-5 sm:p-6">
         <label className="font-display text-xl font-bold" htmlFor="lab-draft">Your draft</label>
         <textarea id="lab-draft" className="field mt-4 min-h-64 resize-y leading-relaxed"

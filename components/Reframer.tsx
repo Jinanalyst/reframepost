@@ -4,6 +4,7 @@ import {objectiveInfo, type Objective} from "@/lib/growth";
 import ObjectivePicker from "./ObjectivePicker";
 import {makeLink} from "@/app/growth/actions";
 import HookLab from "./HookLab";
+import DraftLab from "./DraftLab";
 import VoicePanel, { type Suggestion } from "./VoicePanel";
 import Review from "./Review";
 import { removed, readVoice, type SavedVoice } from "@/lib/voice";
@@ -52,7 +53,7 @@ type SrcTab = "top" | "recent" | "paste";
 type ListTab = Exclude<SrcTab, "paste">;
 const SRC_TABS: [SrcTab, string][] = [["top", "Top tweets"], ["recent", "Recent tweets"], ["paste", "Paste a tweet"]];
 
-export default function Reframer({ savedVoice, voiceDna = null, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, business }: {
+export default function Reframer({ savedVoice, voiceDna = null, accountId, nextSlot, nextSlotLocal, tz, x, top, recent, linkedin, initialPaste, initialObjective, business }: {
   savedVoice: SavedVoice; accountId:string;
   /** Voice DNA summary when learned (lib/voice-dna). */
   voiceDna?: { posts: number; source: string } | null;
@@ -62,6 +63,8 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   linkedin: { connected: boolean; expired: boolean; name: string | null };
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
   initialPaste?: string;
+  /** Objective to preselect (e.g. from a recommended post on Today). */
+  initialObjective?: Objective;
 }) {
   const [fallback,setFallback]=useState<Format[]>([]);
   const [suggestion,suggest]=useState<Suggestion|null>(null);
@@ -101,7 +104,9 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   const [out, setOut] = useState<Out | null>(null);
   const [tab, setTab] = useState<Format>("story");
   const [text, setText] = useState("");
-  const [objective,setObjective]=useState("");
+  const [objective,setObjective]=useState<string>(initialObjective ?? "");
+  const [panel, setPanel] = useState<"post" | "tools">("post"); // result: LinkedIn preview, or Content Score & Hook Lab
+  const [scoreOnly, setScoreOnly] = useState<string | null>(null); // Paste tab → "Just score it": the pasted draft, checked without reframing
   const [used,setUsed]=useState<Objective|null>(null); // the objective the current drafts were written for
   const [variation, setVariation] = useState(0);
   const [busy, setBusy] = useState<string>("");
@@ -138,7 +143,7 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
 
   async function gen(v: number, from?: Source) {
     const source = from ?? src;
-    setBusy("gen"); setPending(source); setMsg({ t: "" }); setPickTime(false);
+    setBusy("gen"); setPending(source); setMsg({ t: "" }); setPickTime(false); setScoreOnly(null); setPanel("post");
     requestAnimationFrame(() => {
       const el = document.getElementById("result");
       if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -200,8 +205,14 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy("");
     if (!r?.ok) return setMsg({ t: j.error || "Server error. Please try again.", reconnect: j.reconnect, imageFailed: j.imageFailed, id: j.id });
-    setMsg({ t: j.posted ? `Posted to LinkedIn${withImages(j.images)}.` : `Scheduled for ${fmtAt(j.scheduledAt)} (${tz})${withImages(j.images)}.`, ok: true });
-    setPickTime(false); setLocal(""); router.refresh();
+    setPickTime(false); setLocal("");
+    if (!j.posted) {
+      // Scheduled: continue on Schedule, which shows the post on the calendar and a confirmation toast.
+      const note = `Scheduled for ${fmtAt(j.scheduledAt)} (${tz})${withImages(j.images)}.`;
+      return router.push("/app/schedule?" + new URLSearchParams({ tab: "calendar", day: new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(j.scheduledAt)), toast: note }));
+    }
+    setMsg({ t: `Posted to LinkedIn${withImages(j.images)}.`, ok: true });
+    router.refresh();
   }
   /** After an image upload failed on Post now: try again with the same draft, or drop its images and post the text. */
   async function retryPost(dropImages: boolean) {
@@ -318,13 +329,34 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
             className="mt-4 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-ink text-sm font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "gen" && pending && !pending.tweetId ? "Reframing…" : "Reframe it →"}
           </button>
+          <button type="button" disabled={!!busy || tweet.trim().length < 10} onClick={() => setScoreOnly(tweet)}
+            className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-line bg-white text-sm font-semibold text-ink hover:border-ink/30 disabled:cursor-not-allowed disabled:opacity-50">
+            Just score this draft
+          </button>
         </div>
       </section>
 
       {/* ---------- LinkedIn versions ---------- */}
       <section id="result" aria-label="LinkedIn versions" className="min-w-0 flex-[999_1_480px] scroll-mt-6 rounded-2xl border border-line bg-white p-5">
+        {scoreOnly !== null ? (
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg">Score your draft</h2>
+              <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={() => setScoreOnly(null)}>← Back to LinkedIn versions</button>
+            </div>
+            <DraftLab key={scoreOnly} initial={scoreOnly} compact />
+          </div>
+        ) : (<>
         {out && busy!=="gen" && used && <p className="mb-3 flex flex-wrap items-center gap-2 text-xs"><span className="chip bg-[#E8F1FB] text-brand">Goal: {used}</span><span className="text-muted">{objectiveInfo[used].ending}</span>{(()=>{const want=(objective||business?.fromGoal||null) as Objective|null; return want && want!==used && <button type="button" disabled={!!busy} onClick={()=>gen(variation)} className="cursor-pointer font-semibold text-brand hover:underline">Rewrite for {want} →</button>;})()}</p>}
-        {out && busy!=="gen" && <a href="#draft-tools" className="mb-4 block text-sm font-semibold text-brand hover:underline">Content Score · Hook Lab · Improve My Post ↓</a>}
+        {out && busy!=="gen" && (
+          <div role="tablist" aria-label="Draft view" className="mb-4 inline-flex rounded-full border border-line bg-[#F6F6F3] p-1">
+            {([["post", "LinkedIn post"], ["tools", "Score & hooks"]] as const).map(([k, l]) => (
+              <button key={k} type="button" role="tab" id={`${uid}-view-${k}`} aria-controls={`${uid}-view-panel-${k}`} aria-selected={panel === k}
+                onClick={() => { if (k === "tools" && editing) finishEdit(); setPanel(k); }}
+                className="min-h-[36px] cursor-pointer rounded-full px-4 text-[13px] font-semibold text-muted aria-selected:bg-white aria-selected:text-ink aria-selected:shadow-sm">{l}</button>
+            ))}
+          </div>
+        )}
         <div role="group" aria-label="Format" className="flex flex-wrap gap-2">
           {FORMATS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}
@@ -343,12 +375,12 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
               </div>
               <p className="mt-5 text-center text-sm text-muted">Writing 5 versions…</p>
             </div>
-          ) : out ? (
-            <article className="p-5">
+          ) : out ? (<>
+            <article className="p-5" role="tabpanel" id={`${uid}-view-panel-post`} aria-labelledby={`${uid}-view-post`} hidden={panel !== "post"}>
               {fallback.includes(tab) && <p className="mb-3 text-sm text-amber-900">This format failed the checks. Showing a draft from another format instead.</p>}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials(linkedin.name)}</span>
-                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}{inVoice && <> · <a href="/dashboard/voice" className="font-semibold text-brand hover:underline">in your voice</a></>}</div></div>
+                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{linkedin.name || "Your name"}</div><div className="text-xs text-muted">LinkedIn preview · {FORMATS.find(([k]) => k === tab)![1]}{inVoice && <> · <a href="/app/settings?tab=voice" className="font-semibold text-brand hover:underline">in your voice</a></>}</div></div>
                 <button type="button" onClick={finishEdit} aria-pressed={editing}
                   className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-line px-3.5 text-[13px] font-semibold hover:border-ink/30">{editing ? "Done" : "Edit"}</button>
               </div>
@@ -412,13 +444,13 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
               <button className="btn" disabled={!!busy}>Generate &amp; insert URL</button>
               </form></details>
               <Review source={src.text} text={text}/>
-              <div id="draft-tools" className="scroll-mt-5">
-                {editing && <p className="mt-3 text-sm text-muted">Select Done to enable suggestions.</p>}
-                <HookLab key={tab} source={src.text} text={text} locked={!!busy || editing} apply={value=>{setText(value);setOut({...out,[tab]:value});setExpanded(true);setPickTime(false);setMsg({t:""});}}/>
-              </div>
               {suggestion && <button className="btn mt-2" onClick={()=>document.querySelector("#voice-panel")?.scrollIntoView({block:"center"})}>Review writing preference ↑</button>}
             </article>
-          ) : (
+            <div id={`${uid}-view-panel-tools`} role="tabpanel" aria-labelledby={`${uid}-view-tools`} hidden={panel !== "tools"} className="px-5 pb-5">
+              <p className="pt-4 text-sm text-muted">Checking the {FORMATS.find(([k]) => k === tab)![1]} version. Applied changes go straight into the post.</p>
+              <HookLab key={tab} source={src.text} text={text} locked={!!busy || editing} apply={value=>{setText(value);setOut({...out,[tab]:value});setExpanded(true);setPickTime(false);setMsg({t:""});setPanel("post");}}/>
+            </div>
+          </>) : (
             <div className="p-5">
               <div aria-hidden="true" className="opacity-45">
                 <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-full bg-[#E6E6E1]" /><div className="space-y-1.5"><div className="h-2.5 w-28 rounded-full bg-[#E6E6E1]" /><div className="h-2 w-20 rounded-full bg-[#E6E6E1]" /></div></div>
@@ -456,13 +488,14 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
               className="ml-auto inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50">{busy === "at" ? "Scheduling…" : "Approve & schedule"}</button>
           </div>
         )}
-        {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/dashboard/queue">View queue</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
+        {msg.t && <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.t} {msg.ok && <a className="font-semibold underline" href="/app/schedule?tab=published">View in Schedule</a>}{msg.reconnect && <a className="font-semibold underline" href="/api/linkedin/connect">Reconnect LinkedIn</a>}</p>}
         {msg.imageFailed && msg.id && !msg.reconnect && (
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className={outline} disabled={!!busy} onClick={() => retryPost(false)}>{busy === "retry" ? "Retrying…" : "Retry"}</button>
             <button type="button" className={outline} disabled={!!busy} onClick={() => retryPost(true)}>{busy === "noimg" ? "Posting…" : "Post without image"}</button>
           </div>
         )}
+        </>)}
       </section>
     </div>
   );
