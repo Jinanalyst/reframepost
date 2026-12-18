@@ -71,3 +71,19 @@ test("Anti-Slop Guard", () => {
   // tracking links are not figures
   assert.ok(guard("7 steps to 3.\n\nhttps://reframepost.site/r/ab12", src).figures.ok);
 });
+
+test("one campaign across two sites retains per-link clicks and conversions", () => {
+  const targets = links.map((link, index) => index ? {
+    ...link, destination: destination("https://second.test/pricing", null, link.id, "winter launch"),
+  } : link);
+  const result = buildReport({
+    rows: [row("Click"), row("Signup"), row("Click", { linkId: "b" }),
+      row("Click", { linkId: "b" }), row("Purchase", { linkId: "b", value: 2500 })],
+    links: targets, posts: [], days: 30, now, profile: null,
+    dayOf: d => d.toISOString().slice(0, 10),
+  });
+  assert.equal(result.campaigns[0].clicks, 3);
+  assert.deepEqual(result.content.map(l => [l.id, l.clicks, l.signups, l.purchases]), [
+    ["a", 1, 1, null], ["b", 2, null, 1],
+  ]);
+});

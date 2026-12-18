@@ -1,21 +1,28 @@
 import { tracking, token, records } from "@/lib/growth-db";
-import { manual, events, stats, type Fact } from "@/lib/growth";
+import LinkEditor, { CopyLink } from "./LinkEditor";
+import { unpackDestination, manual, events, stats, type Fact } from "@/lib/growth";
 import { record, undo } from "./actions";
 export default function Links({
   data,
   rows,
   paid,
-  edit,
+  edit, manage = false, query = "",
 }: {
   data: Awaited<ReturnType<typeof records>>;
   rows: (Fact & { id: string })[];
   paid: boolean;
   edit: boolean;
+  manage?: boolean;
+  query?: string;
 }) {
+  const search = query.trim().toLowerCase();
+  const visible = data.urls.filter(l => !search || [l.title, l.destination, unpackDestination(l.destination).campaign].some(value => value.toLowerCase().includes(search)));
   return (
     <>
       <h2 className="text-2xl">Tracking links</h2>
-      {!data.urls.length && (
+      {search && !visible.length && <p>No links match your search.</p>}
+      {!data.urls.length && manage && <p>Create your first link above to start tracking clicks.</p>}
+      {!data.urls.length && !manage && !search && (
         <section className="card p-6">
           {paid
             ? "In Create, generate a draft, open Add tracking link and enter your website URL. Approve the post to connect it to reporting."
@@ -25,7 +32,8 @@ export default function Links({
           </a>
         </section>
       )}
-      {data.urls.map((l) => {
+      {visible.map((l) => {
+        const target = unpackDestination(l.destination);
         const list = rows.filter((r) => r.linkId === l.id);
         const clicks = list.filter((r) => r.kind === "Click");
         const uniques = new Set(clicks.map((r) => r.visitor).filter(Boolean))
@@ -34,13 +42,17 @@ export default function Links({
         return (
           <article
             key={l.id}
-            className="card grid min-w-0 grid-cols-1 gap-4 p-6 text-sm"
+            className="card grid [overflow-wrap:anywhere] min-w-0 grid-cols-1 gap-4 p-6 text-sm"
           >
             <div className="eyebrow">
               {post?.format || "LinkedIn"} ·{" "}
               {l.draftId ? "Attached to draft" : "Not scheduled"}
             </div>
-            <h3 className="text-lg">{post?.title || l.title}</h3>
+            <h3 className="text-lg">{l.title}</h3>
+            {post?.title && post.title !== l.title && <p className="text-muted">Post · {post.title}</p>}
+            <p>{target.url} · Campaign · <strong>{target.campaign}</strong></p>
+            <CopyLink url={tracking(l.id)} />
+            {manage && <LinkEditor id={l.id} title={l.title} {...target} />}
             <p>
               {clicks.length} clicks · {uniques || "—"} estimated daily unique
               visitors · {stats(list, 0)["Website Visitors"] ?? "—"} reported
@@ -64,10 +76,9 @@ export default function Links({
             </p>
             <details>
               <summary className="cursor-pointer font-semibold text-brand">
-                Tracking URL &amp; UTM parameters
+                Destination with UTM parameters
               </summary>
-              <p className="my-2 select-all">{tracking(l.id)}</p>Destination ·{" "}
-              {l.destination}
+              <p className="my-2 select-all">{l.destination}</p>
             </details>
             {edit && paid && (
               <>

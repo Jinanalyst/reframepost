@@ -191,9 +191,17 @@ export const previewAgent = (ua: string) =>
   /bot|crawler|spider|preview|slurp|facebookexternalhit|headless|unfurl|embedly|curl|wget|python-requests|scanner/i.test(
     ua,
   );
+export function unpackDestination(target: string) {
+  const url = new URL(target);
+  const campaign = url.searchParams.get("utm_campaign") || "";
+  for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"])
+    url.searchParams.delete(key);
+  return { url: url.href, campaign };
+}
+
 export function destination(
   raw: string,
-  website: string,
+  website: string | string[] | null,
   id: string,
   campaign: string,
 ) {
@@ -202,7 +210,8 @@ export function destination(
     url.protocol !== "https:" ||
     url.username ||
     url.password ||
-    url.origin !== new URL(website).origin
+    !/^https:\/\//i.test(raw) ||
+    (website !== null && ![website].flat().some((site) => new URL(site).origin === url.origin))
   )
     throw Error("Use your business website’s HTTPS origin.");
   for (const [k, v] of Object.entries({

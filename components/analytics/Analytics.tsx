@@ -133,7 +133,7 @@ export default function Analytics({ userId, initialRange = 30 }: { userId: strin
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {data && <Link className="rounded-full border border-line bg-white px-4 py-3 text-sm font-medium text-brand" href={data.profile ? "/app/settings?tab=tracking" : "/app/settings?tab=profile"}>
-          {data.profile ? "Website tracking · " + new URL(data.profile.website).hostname : "+ Set up Business Profile"}
+          {data.profile ? "Manage tracking links" : "+ Set up Business Profile"}
         </Link>}
         <div role="tablist" aria-label="Date range" className="inline-flex flex-wrap items-center rounded-full border border-line bg-white p-1">
           {RANGES.map((r) => (

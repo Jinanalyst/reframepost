@@ -1,6 +1,7 @@
 import { db, schema } from "./db";
 import { and, eq, isNull, gte, desc } from "drizzle-orm";
 import { createHmac } from "node:crypto";
+import { unpackDestination } from "./growth";
 import { SITE } from "./site";
 export const {
   growthProfiles: profiles,
@@ -56,4 +57,10 @@ export async function attachLinks(tx: Parameters<Parameters<typeof db.transactio
     if(text.includes(tracking(match[1]))) await tx.update(links).set({draftId})
       .where(and(eq(links.userId,userId),eq(links.id,match[1]),isNull(links.draftId)));
   }
+}
+
+export async function savedDestinations(userId: string) {
+  const rows = await db.select({ target: links.destination }).from(links)
+    .where(eq(links.userId, userId)).orderBy(desc(links.created));
+  return [...new Set(rows.map(({ target }) => unpackDestination(target).url))];
 }

@@ -9,7 +9,7 @@ import { linkedinStatus } from "@/lib/linkedin";
 import { getCount } from "@/lib/usage";
 import { MANUAL_SYNCS_PER_DAY, recentTweets, topTweets } from "@/lib/x";
 import { canUseAutopilot } from "@/lib/autopilot/core";
-import { profileOf } from "@/lib/growth-db";
+import { profileOf, savedDestinations } from "@/lib/growth-db";
 import { objectiveFor, objectives, type Objective } from "@/lib/growth";
 import { getProfile } from "@/lib/voice-dna/server";
 
@@ -31,12 +31,13 @@ export default async function Create({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   if (!hasAccess(u)) return <Demo />; // free plan: the limited demo, as before
   const tz = u.timezone || "UTC";
-  const [x, li, n, bp, dna] = await Promise.all([
+  const [x, li, n, bp, dna, destinations] = await Promise.all([
     db.select().from(schema.xAccounts).where(eq(schema.xAccounts.userId, u.id)).limit(1).then((r) => r[0]),
     linkedinStatus(u.id),
     nextFreeSlot(u.id, u.slots, tz),
     profileOf(u.id).then((r) => r?.profile).catch(() => undefined),
     getProfile(u.id).catch(() => undefined),
+    savedDestinations(u.id),
   ]);
   const [top, recent] = x ? await Promise.all([topTweets(u.id), recentTweets(u.id)]) : [[], []];
   // "Send to LinkedIn" from X Autopilot (admin only): open that X post in the Paste tab.
@@ -68,7 +69,7 @@ export default async function Create({ searchParams }: { searchParams: Promise<{
         recent={recent.map(toCard)}
         initialPaste={fromAutopilot ?? sp.idea?.slice(0, 1500)}
         initialObjective={(objectives as readonly string[]).includes(sp.objective ?? "") ? sp.objective as Objective : undefined}
-        business={bp ? { fromGoal: objectiveFor(bp), website: bp["Website URL"] ?? "" } : null}
+        business={bp ? { destinations, fromGoal: objectiveFor(bp), website: bp["Website URL"] ?? "" } : null}
       />
     </>
   );

@@ -24,7 +24,7 @@ async function post(body: object) {
   return j;
 }
 
-export default function Studio({ tz, voice, website, scoreContext }: { website: string | null; tz: string; voice: boolean; scoreContext: ScoreContext }) {
+export default function Studio({ tz, voice, website, destinations, scoreContext }: { destinations: string[]; website: string | null; tz: string; voice: boolean; scoreContext: ScoreContext }) {
   const router = useRouter();
   const [data, setData] = useState<StudioData | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -220,12 +220,13 @@ export default function Studio({ tz, voice, website, scoreContext }: { website: 
 
                 {linkForm && (
                   <form className="mt-3 grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_180px_auto]" onSubmit={(e) => { e.preventDefault(); addLink(); }}>
-                    <input className="field !py-2 text-sm" placeholder="https://yourproduct.com/pricing" type="url" required value={linkForm.destination} autoFocus aria-label="Where the link goes"
+                    <datalist id="studio-sites">{destinations.map(url => <option key={url} value={url} />)}</datalist>
+                    <input list="studio-sites" className="field !py-2 text-sm" placeholder="https://yourproduct.com/pricing" type="url" required value={linkForm.destination} autoFocus aria-label="Where the link goes"
                       onChange={(e) => setLinkForm({ ...linkForm, destination: e.target.value })} />
                     <input className="field !py-2 text-sm" placeholder="Campaign" required maxLength={80} value={linkForm.campaign} aria-label="Campaign"
                       onChange={(e) => setLinkForm({ ...linkForm, campaign: e.target.value })} />
                     <div className="flex gap-2"><button className="btn btn-dark !py-2" disabled={!!busy || !linkForm.campaign.trim() || !linkForm.destination.trim()}>Add</button><button type="button" className="btn !py-2" onClick={() => setLinkForm(null)}>Cancel</button></div>
-                    <p className="text-xs text-muted sm:col-span-3">Use an HTTPS URL on your Business Profile website. We add campaign tags and track clicks.{" "}<Link href="/app/settings?tab=tracking" className="text-brand">(set up tracking)</Link>.</p>
+                    <p className="text-xs text-muted sm:col-span-3">Use your profile site or a saved destination.{" "}<Link href="/app/settings?tab=tracking" className="text-brand">Manage links or add another site</Link>.</p>
                   </form>
                 )}
 

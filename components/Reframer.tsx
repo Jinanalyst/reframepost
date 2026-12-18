@@ -58,7 +58,7 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
   /** Voice DNA summary when learned (lib/voice-dna). */
   voiceDna?: { posts: number; source: string } | null;
   /** From the Business Profile: the objective its main goal maps to, and the website for tracking links. */
-  business?: { fromGoal: Objective | null; website: string } | null;
+  business?: { fromGoal: Objective | null; website: string; destinations: string[] } | null;
   nextSlot: string | null; nextSlotLocal: string | null; tz: string; x: XInfo; top: TopTweet[]; recent: TopTweet[];
   linkedin: { connected: boolean; expired: boolean; name: string | null };
   /** Text to open in the Paste tab (e.g. "Send to LinkedIn" from X Autopilot). */
@@ -427,7 +427,9 @@ export default function Reframer({ savedVoice, voiceDna = null, accountId, nextS
                 const next=text+"\n\n"+result.url;
                 setText(next);setOut({...out,[tab]:next});setExpanded(true);
               }}>
-              <input className="field" type="url" name="url" placeholder="Destination URL" defaultValue={business?.website || undefined} required/>
+              <datalist id={uid+"-sites"}>{business?.destinations.map(url => <option key={url} value={url} />)}</datalist>
+              <input list={uid+"-sites"} aria-label="Destination URL" className="field" type="url" name="url" placeholder="Destination URL" defaultValue={business?.website || undefined} required/>
+              <a href="/app/settings?tab=tracking" className="text-brand">Manage links or add another site →</a>
               <input className="field" name="campaign" defaultValue={used ? "linkedin-"+used.toLowerCase().replace(/\s+/g,"-") : "linkedin"} aria-label="UTM campaign" maxLength={80} required/>
               <button className="btn" disabled={!!busy}>Generate &amp; insert URL</button>
               </form></details>

@@ -2,7 +2,7 @@
 import { db } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { currentUser, hasAccess } from "@/lib/session";
-import { profiles, profileOf, links, facts, tracking } from "@/lib/growth-db";
+import { profiles, profileOf, links, facts, tracking, savedDestinations } from "@/lib/growth-db";
 import { fields, goals, manual, destination, type Profile } from "@/lib/growth";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -56,7 +56,7 @@ export async function complete(form: FormData) {
 export async function makeLink(title: string, url: string, campaign: string) {
   const userId = await account(true);
   const profile = (await profileOf(userId))?.profile;
-  if (!profile) return { error: "Save a Business Profile in Overview first." };
+  if (!profile) return { error: "Save a Business Profile in Settings first." };
   if (
     !title.trim() ||
     url.length > 2000 ||
@@ -67,9 +67,10 @@ export async function makeLink(title: string, url: string, campaign: string) {
   const id = crypto.randomUUID();
   let target;
   try {
-    target = destination(url, profile["Website URL"], id, campaign.trim());
+    const sites = [profile["Website URL"], ...await savedDestinations(userId)];
+    target = destination(url.trim(), sites, id, campaign.trim());
   } catch {
-    return { error: "Use an HTTPS URL on your Business Profile website." };
+    return { error: "Use HTTPS on a saved site. Add new sites in Settings → Website tracking." };
   }
   await db.insert(links).values({
     id,
@@ -78,7 +79,41 @@ export async function makeLink(title: string, url: string, campaign: string) {
     destination: target,
     created: new Date(),
   });
+  revalidatePath("/app/settings");
   return { url: tracking(id) };
+}
+
+// Only the paid settings form can register a new origin. Drafts use saved sites.
+export async function saveTrackingLink(form: FormData) {
+  const userId = await account(true);
+  if (!(await profileOf(userId))) return { error: "Save a Business Profile first." };
+  const parsed = z.object({
+    id: z.union([z.uuid(), z.literal("")]),
+    title: z.string().trim().min(1).max(200),
+    url: z.string().trim().min(1).max(2000),
+    campaign: z.string().trim().min(1).max(80),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Check the link name, destination and campaign." };
+  const { id, title, url, campaign } = parsed.data;
+  const linkId = id || crypto.randomUUID();
+  let target;
+  try {
+    target = destination(url, null, linkId, campaign);
+    if (target.startsWith(tracking(""))) throw Error("Nested tracking link");
+  } catch {
+    return { error: "Enter a direct HTTPS destination without login credentials." };
+  }
+  const values = { title, destination: target };
+  if (id) {
+    const owned = and(eq(links.userId, userId), eq(links.id, id));
+    const [existing] = await db.select({ id: links.id }).from(links).where(owned).limit(1);
+    if (!existing) return { error: "Link unavailable." };
+    await db.update(links).set(values).where(owned);
+  } else {
+    await db.insert(links).values({ id: linkId, userId, ...values, created: new Date() });
+  }
+  revalidatePath("/app", "layout");
+  return { url: tracking(linkId) };
 }
 export async function record(form: FormData) {
   const userId = await account(true);
